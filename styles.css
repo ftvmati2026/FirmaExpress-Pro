@@ -428,6 +428,33 @@ footer {
     color: var(--primary-color);
 }
 
+
+/* Sello ecosistema MatIAS */
+.ecosistema {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+.eco-firma {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    font-size: 1rem;
+}
+.eco-texto {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+}
+.eco-logo {
+    height: 72px;
+    width: auto;
+    display: block;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .card {
