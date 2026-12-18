@@ -6,17 +6,18 @@
     <title>Panel de Control - FirmaExpress Pro</title>
     <meta name="darkreader-lock">
     <link rel="stylesheet" href="styles.css?v=v3-blindaje">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="panel.css?v=4">
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(4px); padding: 20px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
         .modal-content { background: var(--surface-color); padding: 30px; border-radius: var(--border-radius); width: 90%; max-width: 500px; box-shadow: var(--shadow-lg); max-height: 90vh; overflow-y: auto; position: relative; }
         .form-group-modal { margin-bottom: 15px; }
         .form-group-modal label { display: block; margin-bottom: 5px; font-weight: 500; color: var(--text-primary); }
         .form-group-modal input, .form-group-modal select { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-color); color: var(--text-primary); font-family: inherit; }
         .flex-between { display: flex; justify-content: space-between; align-items: center; }
         .radio-group { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
-        .radio-option { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; transition: all 0.2s; }
+        .radio-option { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; transition: border-color 0.15s, background-color 0.15s; }
         .radio-option:hover { border-color: var(--primary-color); background: rgba(37, 99, 235, 0.05); }
     </style>
 </head>
@@ -28,8 +29,8 @@
                 <i class="fa-solid fa-file-signature" id="defaultLogoIcon"></i>
                 <h1 id="headerTitle">FirmaExpress Pro</h1>
             </div>
-            <div style="display: flex; gap: 15px; align-items: center;">
-                <span id="userEmailDisplay" style="font-size: 0.9rem; color: var(--text-secondary); font-weight: 500;"></span>
+            <div class="header-acciones">
+                <span id="userEmailDisplay" class="email-header"></span>
                 <button id="btnPerfil" class="icon-btn" title="Mi Perfil" style="display: none;" onclick="abrirModalPerfil()">
                     <i class="fa-solid fa-user-gear"></i>
                 </button>
@@ -65,82 +66,164 @@
         </section>
     </main>
 
-    <main class="container" id="tenantDashboard" style="display: none;">
-        <button id="btnVolverAdmin" class="btn" style="display: none; margin-bottom: 20px; background-color: var(--text-secondary); color: white;" onclick="volverAlAdmin()">
-            <i class="fa-solid fa-arrow-left"></i> Volver al Panel Admin
+    <main class="container panel" id="tenantDashboard" style="display: none;">
+        <button id="btnVolverAdmin" class="btn btn-secundario btn-chico" style="display: none;" onclick="volverAlAdmin()">
+            <i class="fa-solid fa-arrow-left"></i> Volver al panel admin
         </button>
 
-        <section class="card upload-section">
-            <h2><i class="fa-solid fa-cloud-arrow-up"></i> Enviar Documento a Firmar</h2>
-            <p class="subtitle">Subí el PDF original (hasta 10 MB) y elegí el modo de firma. Guardamos su huella digital (hash SHA-256) para probar que nadie lo cambió.</p>
+        <section class="resumen" aria-labelledby="tituloResumen">
+            <div class="resumen-cabeza">
+                <h2 id="tituloResumen">Resumen</h2>
+                <button type="button" class="btn btn-secundario btn-chico" id="btnAvisos" aria-live="polite">
+                    <i class="fa-regular fa-bell"></i> <span>Activar avisos</span>
+                </button>
+            </div>
+            <dl class="numeros">
+                <div class="numero"><dt>Enviados</dt><dd id="numEnviados">0</dd></div>
+                <div class="numero"><dt>Pendientes</dt><dd id="numPendientes">0</dd></div>
+                <div class="numero"><dt>Firmados este mes</dt><dd id="numMes">0</dd></div>
+                <div class="numero"><dt>Tiempo promedio de firma</dt><dd id="numPromedio">-</dd></div>
+            </dl>
+        </section>
+
+        <section class="card upload-section" aria-labelledby="tituloEnviar">
+            <h2 id="tituloEnviar">Enviar documento a firmar</h2>
+            <p class="subtitle">Subí el PDF (hasta 10 MB). Guardamos su huella digital (hash SHA-256) para probar que nadie lo cambió.</p>
             <form id="uploadForm" class="upload-form">
                 <div class="form-group file-upload-wrapper">
-                    <input type="file" id="pdfFile" accept="application/pdf" class="file-input" required>
+                    <input type="file" id="pdfFile" accept="application/pdf" class="file-input" aria-label="Elegir PDF">
                     <div class="file-upload-design">
                         <i class="fa-regular fa-file-pdf"></i>
-                        <span id="fileNameDisplay">Seleccionar PDF (hasta 10 MB)</span>
+                        <span id="fileNameDisplay">Tocá para elegir el PDF</span>
                     </div>
                 </div>
-                <div class="radio-group" style="background: var(--bg-color); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin: 20px 0;">
-                    <label class="radio-option">
-                        <input type="radio" name="modoFirma" value="misma_hoja" checked>
-                        <span><strong>Misma Hoja:</strong> Firma en la última página.</span>
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="modoFirma" value="todas_las_hojas">
-                        <span><strong>Todas las Hojas:</strong> Firmar en todas las hojas del documento.</span>
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="modoFirma" value="hoja_nueva">
-                        <span><strong>Hoja Anexa:</strong> Nueva página legal al final.</span>
-                    </label>
-                    <div id="posicionFirmaContainer" style="margin-top: 10px;">
-                        <label style="font-size: 0.8rem; color: var(--text-secondary);">Posición de firma:</label>
-                        <select id="posicionFirma">
-                            <option value="centro_izquierda">Centro Izquierda</option>
-                            <option value="centro_centro">Centro Centro</option>
-                            <option value="centro_derecha">Centro Derecha</option>
-                            <option value="abajo_izquierda">Abajo Izquierda</option>
-                            <option value="abajo_centro">Abajo Centro</option>
-                            <option value="abajo_derecha">Abajo Derecha</option>
-                        </select>
+
+                <fieldset class="bloque-form">
+                    <legend>¿Cuántas personas firman?</legend>
+                    <div id="selectorFirmantes"></div>
+                </fieldset>
+
+                <fieldset class="bloque-form">
+                    <legend>Dónde va la firma</legend>
+                    <div class="radio-group">
+                        <label class="radio-option">
+                            <input type="radio" name="modoFirma" value="misma_hoja" checked>
+                            <span><strong>Última hoja:</strong> la firma va en la última página.</span>
+                        </label>
+                        <label class="radio-option">
+                            <input type="radio" name="modoFirma" value="todas_las_hojas">
+                            <span><strong>Todas las hojas:</strong> se firma en cada página.</span>
+                        </label>
+                        <label class="radio-option">
+                            <input type="radio" name="modoFirma" value="hoja_nueva">
+                            <span><strong>Hoja anexa:</strong> una página nueva al final.</span>
+                        </label>
                     </div>
-                </div>
+                    <label class="campo-chico" for="posicionFirma">Posición en la hoja</label>
+                    <select id="posicionFirma" class="select-panel">
+                        <option value="abajo_derecha">Abajo a la derecha</option>
+                        <option value="abajo_centro">Abajo al centro</option>
+                        <option value="abajo_izquierda">Abajo a la izquierda</option>
+                        <option value="centro_derecha">Centro a la derecha</option>
+                        <option value="centro_centro">Centro</option>
+                        <option value="centro_izquierda">Centro a la izquierda</option>
+                    </select>
+                </fieldset>
+
+                <label class="check-linea">
+                    <input type="checkbox" id="chkPlantilla">
+                    <span>Guardar también como plantilla (para reenviarlo sin volver a subirlo)</span>
+                </label>
+
                 <div class="progreso" id="progresoSubida" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Avance de la subida" hidden>
                     <div class="progreso-barra"><div class="progreso-relleno" id="progresoRelleno"></div></div>
                     <span class="progreso-texto" id="progresoTexto">Preparando...</span>
                 </div>
-                <button type="submit" class="btn btn-primary" id="btnUpload" disabled>
-                    <i class="fa-solid fa-link"></i> Generar Link para Cliente
-                </button>
+                <div class="acciones-subida">
+                    <button type="submit" class="btn btn-primary" id="btnUpload" disabled>
+                        <i class="fa-solid fa-link"></i> Generar link de firma
+                    </button>
+                    <button type="button" class="btn btn-secundario" id="btnSoloPlantilla" disabled>
+                        <i class="fa-regular fa-bookmark"></i> Guardar solo como plantilla
+                    </button>
+                </div>
             </form>
         </section>
 
-        <section class="card list-section">
-            <h2 style="color: var(--primary-color);"><i class="fa-solid fa-clock-rotate-left"></i> Documentos Pendientes <span id="pendingCounter" class="counter-badge" style="display: none;">0</span></h2>
-            <div class="table-container">
-                <table class="modern-table">
-                    <thead><tr><th>Archivo</th><th>Estado</th><th>Acciones</th></tr></thead>
-                    <tbody id="auditsList"></tbody>
-                </table>
-            </div>
+        <section class="card list-section" aria-labelledby="tituloPendientes">
+            <h2 id="tituloPendientes">Pendientes <span id="pendingCounter" class="counter-badge" style="display: none;">0</span></h2>
+            <div id="auditsList" class="lista-docs" aria-live="polite"></div>
         </section>
 
-        <section class="card list-section" style="margin-top: 30px;">
+        <section class="card list-section" aria-labelledby="tituloPlantillas">
+            <h2 id="tituloPlantillas">Plantillas</h2>
+            <p class="subtitle subtitle-chico">Documentos que mandás seguido. Con "Usar" se crea un envío nuevo sin volver a subir el PDF.</p>
+            <div id="plantillasList" class="lista-docs"></div>
+        </section>
+
+        <section class="card list-section" aria-labelledby="tituloFirmados">
             <div class="section-toolbar">
-                <h2 style="color: var(--success-color);"><i class="fa-solid fa-history"></i> Historial de Documentos Firmados</h2>
-                <button type="button" class="btn btn-danger-outline" id="btnVaciarHistorial" onclick="vaciarHistorial()">
-                    <i class="fa-solid fa-trash-can"></i> Vaciar Historial
+                <h2 id="tituloFirmados">Firmados</h2>
+                <button type="button" class="btn btn-danger-outline btn-chico" id="btnVaciarHistorial" onclick="vaciarHistorial()">
+                    <i class="fa-solid fa-trash-can"></i> Vaciar historial
                 </button>
             </div>
-            <div class="table-container">
-                <table class="modern-table">
-                    <thead><tr><th>Archivo</th><th>Fecha</th><th>Firmante</th><th>Acciones</th></tr></thead>
-                    <tbody id="historyList"></tbody>
-                </table>
-            </div>
+            <div id="historyList" class="lista-docs"></div>
         </section>
     </main>
+
+    <!-- Compartir / recordar por WhatsApp -->
+    <div class="fe-modal" id="modalEnviar" role="dialog" aria-modal="true" aria-labelledby="envTitulo" hidden>
+        <div class="fe-modal-caja">
+            <button type="button" class="fe-modal-x" data-cerrar aria-label="Cerrar">&times;</button>
+            <h3 id="envTitulo">Enviar por WhatsApp</h3>
+            <p class="fe-modal-sub" id="envSub"></p>
+            <label class="campo-chico" for="envTelefono">Teléfono del cliente (opcional)</label>
+            <input type="tel" id="envTelefono" class="input-panel" inputmode="tel" autocomplete="off" placeholder="Ej: 261 555 1234">
+            <p class="nota-chica">Si lo dejás vacío, WhatsApp te deja elegir el contacto.</p>
+            <label class="campo-chico" for="envMensaje">Mensaje</label>
+            <textarea id="envMensaje" class="input-panel" rows="5"></textarea>
+            <div class="fe-modal-botones">
+                <button type="button" class="btn btn-whatsapp" id="envAbrir"><i class="fa-brands fa-whatsapp"></i> Abrir WhatsApp</button>
+                <button type="button" class="btn btn-secundario" id="envCopiar"><i class="fa-regular fa-copy"></i> Copiar link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR para mostrador -->
+    <div class="fe-modal" id="modalQR" role="dialog" aria-modal="true" aria-labelledby="qrTitulo" hidden>
+        <div class="fe-modal-caja">
+            <button type="button" class="fe-modal-x" data-cerrar aria-label="Cerrar">&times;</button>
+            <h3 id="qrTitulo">QR para firmar</h3>
+            <p class="fe-modal-sub" id="qrSub">Mostralo en el mostrador: el cliente lo escanea con la cámara y firma desde su celular.</p>
+            <div class="qr-lienzo" id="qrLienzo"></div>
+            <div class="fe-modal-botones">
+                <button type="button" class="btn btn-primary" id="qrDescargar"><i class="fa-solid fa-download"></i> Descargar PNG</button>
+                <button type="button" class="btn btn-secundario" data-cerrar>Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Usar plantilla -->
+    <div class="fe-modal" id="modalPlantilla" role="dialog" aria-modal="true" aria-labelledby="plTitulo" hidden>
+        <div class="fe-modal-caja">
+            <button type="button" class="fe-modal-x" data-cerrar aria-label="Cerrar">&times;</button>
+            <h3 id="plTitulo">Usar plantilla</h3>
+            <p class="fe-modal-sub" id="plSub"></p>
+            <fieldset class="bloque-form">
+                <legend>¿Cuántas personas firman?</legend>
+                <div id="selectorFirmantesPlantilla"></div>
+            </fieldset>
+            <div class="progreso" id="plProgreso" hidden>
+                <div class="progreso-barra"><div class="progreso-relleno" id="plProgresoRelleno"></div></div>
+                <span class="progreso-texto" id="plProgresoTexto">Preparando...</span>
+            </div>
+            <div class="fe-modal-botones">
+                <button type="button" class="btn btn-primary" id="plCrear"><i class="fa-solid fa-link"></i> Crear envío</button>
+                <button type="button" class="btn btn-secundario" data-cerrar>Cancelar</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Modales (Empresa, Perfil) -->
     <div id="modalEmpresa" class="modal">
@@ -193,8 +276,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="fe-common.js?v=3"></script>
-    <script src="fe-pdf.js?v=3"></script>
-    <script src="app.js?v=3" defer></script>
+    <script src="fe-common.js?v=4"></script>
+    <script src="fe-pdf.js?v=4"></script>
+    <script src="app.js?v=4" defer></script>
 </body>
 </html>
