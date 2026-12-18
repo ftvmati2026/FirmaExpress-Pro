@@ -28,6 +28,8 @@ let listenerEmpresas = null;
 let listenerAuditorias = null;
 let listenerHistorial = null;
 let ultimoPDFId = null;
+let empresaActual = null;
+const docsCache = {};
 
 // Referencias a elementos del DOM
 const superAdminDashboard = document.getElementById('superAdminDashboard');
@@ -74,6 +76,7 @@ function iniciarModoSuperAdmin() {
     if (btnVaciarHistorial) btnVaciarHistorial.style.display = 'none';
     if (headerTitle) headerTitle.textContent = "Admin - FirmaExpress Pro";
     currentTenantId = null;
+    empresaActual = null;
     restaurarBranding();
     cargarEmpresas();
 }
@@ -92,9 +95,11 @@ async function iniciarModoCliente(tenantUid) {
         const doc = await db.collection('empresas').doc(tenantUid).get();
         if (doc.exists) {
             const data = doc.data();
+            empresaActual = data;
             headerTitle.textContent = `Gestionando: ${data.nombre || 'Empresa'}`;
             aplicarBranding(data);
         } else {
+            empresaActual = null;
             headerTitle.textContent = 'Gestionando: Empresa';
             restaurarBranding();
         }
@@ -218,13 +223,14 @@ window.entrarComoEmpresa = (id) => {
 };
 
 window.eliminarEmpresa = async (id) => {
-    if (!confirm("¿Eliminar empresa? Esto quita la empresa del panel, pero no borra el usuario de acceso en Firebase Auth.")) return;
+    const seguro = await FE.confirmar({ titulo: '¿Eliminar empresa?', texto: 'Se quita la empresa del panel. El usuario de acceso en Firebase Auth no se borra.', si: 'Eliminar', peligro: true });
+    if (!seguro) return;
 
     try {
         await db.collection('empresas').doc(id).delete();
     } catch (error) {
         console.error(error);
-        alert("No se pudo eliminar la empresa.");
+        FE.toast('No se pudo eliminar la empresa.', 'error');
     }
 };
 
@@ -242,7 +248,7 @@ window.abrirModalEmpresa = async (id = null) => {
         try {
             const doc = await db.collection('empresas').doc(id).get();
             if (!doc.exists) {
-                alert("La empresa no existe.");
+                FE.toast('La empresa no existe.', 'error');
                 return;
             }
             const data = doc.data();
@@ -256,7 +262,7 @@ window.abrirModalEmpresa = async (id = null) => {
             if (passwordInput) passwordInput.required = false;
         } catch (error) {
             console.error(error);
-            alert("No se pudo abrir la empresa.");
+            FE.toast('No se pudo abrir la empresa.', 'error');
             return;
         }
     } else {
@@ -290,7 +296,7 @@ if (formNuevaEmpresa) {
         };
 
         if (!data.nombre || !data.email) {
-            alert("Completá el nombre y el email de la empresa.");
+            FE.toast('Completá el nombre y el email de la empresa.', 'error');
             return;
         }
 
@@ -306,7 +312,7 @@ if (formNuevaEmpresa) {
             } else {
                 const pass = document.getElementById('empPassword').value;
                 if (!pass || pass.length < 6) {
-                    alert("La clave debe tener al menos 6 caracteres.");
+                    FE.toast('La clave debe tener al menos 6 caracteres.', 'error');
                     return;
                 }
 
@@ -319,9 +325,10 @@ if (formNuevaEmpresa) {
             }
 
             cerrarModalEmpresa();
+            FE.toast(id ? 'Empresa actualizada.' : 'Empresa registrada.', 'ok');
         } catch (error) {
             console.error(error);
-            alert("Error al guardar empresa: " + friendlyFirebaseError(error));
+            FE.toast('Error al guardar la empresa: ' + friendlyFirebaseError(error), 'error', 6000);
         } finally {
             if (submitButton) {
                 submitButton.disabled = false;
@@ -352,16 +359,16 @@ async function crearUsuarioEmpresa(email, password) {
 window.enviarResetClave = async () => {
     const email = document.getElementById('empEmail')?.value.trim();
     if (!email) {
-        alert("Primero cargá el email de la empresa.");
+        FE.toast('Primero cargá el email de la empresa.', 'error');
         return;
     }
 
     try {
         await auth.sendPasswordResetEmail(email);
-        alert("Se envió el email para reestablecer la clave.");
+        FE.toast('Se envió el email para restablecer la clave.', 'ok');
     } catch (error) {
         console.error(error);
-        alert("No se pudo enviar el email de recuperación: " + friendlyFirebaseError(error));
+        FE.toast('No se pudo enviar el email de recuperación: ' + friendlyFirebaseError(error), 'error', 6000);
     }
 };
 
@@ -373,20 +380,146 @@ const uploadForm = document.getElementById('uploadForm');
 const pdfInput = document.getElementById('pdfFile');
 const fileNameDisplay = document.getElementById('fileNameDisplay');
 const btnUpload = document.getElementById('btnUpload');
+const progresoSubida = document.getElementById('progresoSubida');
+const progresoRelleno = document.getElementById('progresoRelleno');
+const progresoTexto = document.getElementById('progresoTexto');
+
+// Con las reglas viejas de Firestore no existen las "partes": un PDF chico se guarda entero en el documento.
+const LIMITE_INLINE_BASE64 = 950000;
+
+function baseUrl() {
+    const sinQuery = window.location.href.split(/[?#]/)[0];
+    return sinQuery.substring(0, sinQuery.lastIndexOf('/') + 1);
+}
+
+function linkDeFirma(id, data) {
+    const total = Math.max(1, Number(data && data.firmantesTotal) || 1);
+    return FE.linkFirma(baseUrl(), id, 1, total);
+}
+
+function formatoMB(bytes) {
+    return (bytes / (1024 * 1024)).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' MB';
+}
+
+function resetearFormularioSubida() {
+    if (uploadForm) uploadForm.reset();
+    if (fileNameDisplay) {
+        fileNameDisplay.textContent = 'Seleccionar PDF (hasta 10 MB)';
+        fileNameDisplay.style.color = '';
+        fileNameDisplay.style.fontWeight = '';
+    }
+    if (btnUpload) btnUpload.disabled = true;
+}
+
+function mostrarProgreso(fraccion, texto) {
+    if (!progresoSubida) return;
+    progresoSubida.hidden = false;
+    const f = Math.max(0, Math.min(1, fraccion));
+    if (progresoRelleno) progresoRelleno.style.transform = `scaleX(${f})`;
+    if (progresoTexto) progresoTexto.textContent = `${texto} (${Math.round(f * 100)}%)`;
+    progresoSubida.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+}
+
+function ocultarProgreso() {
+    if (!progresoSubida) return;
+    progresoSubida.hidden = true;
+    if (progresoRelleno) progresoRelleno.style.transform = 'scaleX(0)';
+}
+
+function esPdf(bytes) {
+    // "%PDF" en los primeros 1024 bytes
+    const max = Math.min(bytes.length - 4, 1024);
+    for (let i = 0; i <= max; i++) {
+        if (bytes[i] === 0x25 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x44 && bytes[i + 3] === 0x46) return true;
+    }
+    return false;
+}
 
 if (pdfInput) {
     pdfInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
-        if (file) {
-            fileNameDisplay.textContent = file.name;
-            fileNameDisplay.style.color = 'var(--primary-color)';
-            fileNameDisplay.style.fontWeight = 'bold';
-            btnUpload.disabled = false;
-        } else {
-            fileNameDisplay.textContent = 'Seleccionar PDF';
-            btnUpload.disabled = true;
+        if (!file) {
+            resetearFormularioSubida();
+            return;
         }
+        if (file.size > FE.MAX_PDF_BYTES) {
+            FE.toast(`El PDF pesa ${formatoMB(file.size)}. El máximo es 10 MB.`, 'error', 5000);
+            resetearFormularioSubida();
+            return;
+        }
+        fileNameDisplay.textContent = `${file.name} · ${formatoMB(file.size)}`;
+        fileNameDisplay.style.color = 'var(--primary-color)';
+        fileNameDisplay.style.fontWeight = 'bold';
+        btnUpload.disabled = false;
     });
+}
+
+async function borrarSubidaIncompleta(ref, cantidad) {
+    try {
+        const b = db.batch();
+        for (let n = 0; n < cantidad; n++) b.delete(ref.collection('partes').doc(String(n)));
+        b.delete(ref);
+        await b.commit();
+    } catch (e) {
+        console.warn('No se pudo limpiar la subida incompleta', e);
+    }
+}
+
+async function subirDocumento(file, modoFirma, posicionFirma) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!esPdf(bytes)) throw new Error('NO_PDF');
+
+    mostrarProgreso(0.02, 'Calculando la huella digital (hash)');
+    const hashOriginal = await FE.sha256Hex(bytes);
+    if (!hashOriginal) throw new Error('SIN_CRYPTO');
+
+    const base64 = FE.bytesABase64(bytes);
+    const partes = FE.partir(base64);
+    const ref = db.collection('auditorias').doc();
+    const base = {
+        tenantId: currentTenantId,
+        empresaNombre: (empresaActual && empresaActual.nombre) ? String(empresaActual.nombre).slice(0, 200) : '',
+        modoFirma,
+        posicionFirma,
+        nombreArchivo: String(file.name || 'documento.pdf').slice(0, 300),
+        tamanoBytes: file.size,
+        hashOriginal,
+        estado: 'Pendiente',
+        firmantesTotal: 1,
+        firmadosCount: 0,
+        firmantes: {},
+        fechaCreacion: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    // 1) Alta + primera parte en un solo batch (si falla, no queda nada a medias)
+    mostrarProgreso(0.05, `Subiendo parte 1 de ${partes.length}`);
+    const lote = db.batch();
+    lote.set(ref, { ...base, partesTotal: partes.length });
+    lote.set(ref.collection('partes').doc('0'), { n: 0, data: partes[0] });
+    try {
+        await lote.commit();
+    } catch (error) {
+        if (!FE.esPermiso(error)) throw error;
+        // Reglas viejas publicadas: guardamos el PDF entero en el documento si entra.
+        if (base64.length > LIMITE_INLINE_BASE64) throw new Error('REGLAS_VIEJAS_GRANDE');
+        mostrarProgreso(0.5, 'Guardando documento');
+        await ref.set({ ...base, partesTotal: 0, pdfBase64: 'data:application/pdf;base64,' + base64 });
+        mostrarProgreso(1, 'Listo');
+        return { id: ref.id, data: base };
+    }
+
+    // 2) Resto de las partes, una por una para mostrar el avance
+    for (let n = 1; n < partes.length; n++) {
+        mostrarProgreso(0.05 + 0.95 * (n / partes.length), `Subiendo parte ${n + 1} de ${partes.length}`);
+        try {
+            await ref.collection('partes').doc(String(n)).set({ n, data: partes[n] });
+        } catch (error) {
+            await borrarSubidaIncompleta(ref, n);
+            throw error;
+        }
+    }
+    mostrarProgreso(1, 'Listo');
+    return { id: ref.id, data: { ...base, partesTotal: partes.length } };
 }
 
 if (uploadForm) {
@@ -395,55 +528,47 @@ if (uploadForm) {
         const file = pdfInput.files[0];
 
         if (!currentTenantId) {
-            alert("Error: No se detectó la empresa.");
+            FE.toast('No se detectó la empresa. Volvé a iniciar sesión.', 'error');
             return;
         }
         if (!file) {
-            alert("Seleccioná un PDF.");
+            FE.toast('Seleccioná un PDF.', 'error');
+            return;
+        }
+        if (file.size > FE.MAX_PDF_BYTES) {
+            FE.toast('El PDF supera los 10 MB.', 'error');
             return;
         }
 
         const modoFirmaElegido = document.querySelector('input[name="modoFirma"]:checked')?.value || 'misma_hoja';
         const posicionFirma = document.getElementById('posicionFirma')?.value || 'abajo_derecha';
+        const textoBoton = btnUpload.innerHTML;
 
         try {
             btnUpload.disabled = true;
+            pdfInput.disabled = true;
             btnUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo...';
 
-            const base64PDF = await fileToBase64(file);
-
-            await db.collection('auditorias').add({
-                tenantId: currentTenantId,
-                modoFirma: modoFirmaElegido,
-                posicionFirma,
-                nombreArchivo: file.name,
-                pdfBase64: base64PDF,
-                estado: 'Pendiente',
-                fechaCreacion: firebase.firestore.FieldValue.serverTimestamp(),
-                firmaBase64: null
-            });
-
-            alert("¡Documento guardado con éxito!");
-            uploadForm.reset();
-            fileNameDisplay.textContent = 'Seleccionar PDF';
-            fileNameDisplay.style.color = '';
-            fileNameDisplay.style.fontWeight = '';
-            btnUpload.disabled = true;
+            const resultado = await subirDocumento(file, modoFirmaElegido, posicionFirma);
+            const link = linkDeFirma(resultado.id, resultado.data);
+            const copiado = await copiarAlPortapapeles(link);
+            FE.toast(copiado
+                ? 'Documento listo. Copiamos el link: pegalo en WhatsApp para que lo firmen.'
+                : 'Documento listo. Copiá el link desde la lista de pendientes.', 'ok', 6000);
+            resetearFormularioSubida();
         } catch (error) {
             console.error(error);
-            alert('Error al subir el archivo: ' + friendlyFirebaseError(error));
+            const msg = String(error && error.message);
+            if (msg === 'NO_PDF') FE.toast('El archivo no parece ser un PDF válido.', 'error', 5000);
+            else if (msg === 'SIN_CRYPTO') FE.toast('Tu navegador no permite calcular el hash. Usá Chrome, Edge o Safari actualizados.', 'error', 6000);
+            else if (msg === 'REGLAS_VIEJAS_GRANDE') FE.toast('Por ahora solo se pueden subir PDFs de hasta ~700 KB. Falta publicar las reglas nuevas de Firebase.', 'error', 7000);
+            else FE.toast('Error al subir el archivo: ' + friendlyFirebaseError(error), 'error', 6000);
         } finally {
-            btnUpload.innerHTML = '<i class="fa-solid fa-link"></i> Generar Link para Cliente';
+            btnUpload.innerHTML = textoBoton;
+            pdfInput.disabled = false;
+            btnUpload.disabled = !pdfInput.files[0];
+            setTimeout(ocultarProgreso, 900);
         }
-    });
-}
-
-function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = error => reject(error);
     });
 }
 
@@ -455,14 +580,15 @@ function cargarAuditoriasDeEmpresa() {
     const pendingCounter = document.getElementById('pendingCounter');
 
     listenerAuditorias = db.collection('auditorias')
-        .where("tenantId", "==", currentTenantId)
+        .where('tenantId', '==', currentTenantId)
         .onSnapshot((snapshot) => {
             auditsList.innerHTML = '';
             let pendingCount = 0;
             const docs = [];
 
-            snapshot.forEach(doc => {
+            snapshot.forEach((doc) => {
                 const data = doc.data();
+                docsCache[doc.id] = data;
                 if (data.estado === 'Pendiente') {
                     docs.push({ id: doc.id, ...data });
                     pendingCount++;
@@ -472,29 +598,31 @@ function cargarAuditoriasDeEmpresa() {
             docs.sort((a, b) => getTime(b.fechaCreacion) - getTime(a.fechaCreacion));
 
             if (docs.length === 0) {
-                auditsList.innerHTML = `<tr><td colspan="3">No hay documentos pendientes.</td></tr>`;
+                auditsList.innerHTML = '<tr><td colspan="3">No hay documentos pendientes.</td></tr>';
             }
 
             docs.forEach((data) => {
                 const tr = document.createElement('tr');
-                const baseURL = window.location.href.substring(0, window.location.href.lastIndexOf("/") + 1);
-                const linkACompartir = `${baseURL}firmar.html?id=${data.id}`;
+                const linkACompartir = linkDeFirma(data.id, data);
                 const fecha = toDate(data.fechaCreacion);
+                const total = Math.max(1, Number(data.firmantesTotal) || 1);
+                const avance = total > 1 ? `<span class="status-date">Firmaron ${Number(data.firmadosCount) || 0} de ${total}</span>` : '';
 
                 tr.innerHTML = `
                     <td><strong>${escapeHtml(data.nombreArchivo || 'Documento')}</strong></td>
                     <td>
                         <div class="status-info-container">
                             <span class="badge badge-pending">Pendiente</span>
+                            ${avance}
                             <span class="status-date">${escapeHtml(formatDate(fecha))}</span>
                             <span class="status-age">${escapeHtml(formatRelativeDate(fecha))}</span>
                         </div>
                     </td>
                     <td class="td-actions">
-                        <button class="icon-btn" title="Copiar link" onclick="copiarLink('${linkACompartir}')" style="color: var(--primary-color);">
+                        <button class="icon-btn" title="Copiar link para WhatsApp" aria-label="Copiar link" data-link="${escapeHtml(linkACompartir)}" onclick="copiarLink(this.dataset.link)" style="color: var(--primary-color);">
                             <i class="fa-brands fa-whatsapp"></i>
                         </button>
-                        <button class="icon-btn" title="Eliminar" onclick="eliminarAuditoria('${data.id}')" style="color: var(--danger-color);">
+                        <button class="icon-btn" title="Eliminar" aria-label="Eliminar" onclick="eliminarAuditoria('${data.id}')" style="color: var(--danger-color);">
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </td>
@@ -508,7 +636,7 @@ function cargarAuditoriasDeEmpresa() {
             }
         }, (error) => {
             console.error(error);
-            auditsList.innerHTML = `<tr><td colspan="3">Error al cargar pendientes.</td></tr>`;
+            auditsList.innerHTML = '<tr><td colspan="3">Error al cargar pendientes.</td></tr>';
         });
 }
 
@@ -519,13 +647,14 @@ function cargarHistorialDeEmpresa(tenantUid) {
     if (listenerHistorial) listenerHistorial();
 
     listenerHistorial = db.collection('auditorias')
-        .where("tenantId", "==", tenantUid)
+        .where('tenantId', '==', tenantUid)
         .onSnapshot((snapshot) => {
             historyList.innerHTML = '';
             const docs = [];
 
-            snapshot.forEach(doc => {
+            snapshot.forEach((doc) => {
                 const data = doc.data();
+                docsCache[doc.id] = data;
                 if (data.estado === 'Firmado') {
                     docs.push({ id: doc.id, ...data });
                 }
@@ -534,7 +663,7 @@ function cargarHistorialDeEmpresa(tenantUid) {
             docs.sort((a, b) => getTime(b.fechaFirma) - getTime(a.fechaFirma));
 
             if (docs.length === 0) {
-                historyList.innerHTML = `<tr><td colspan="4">No hay documentos firmados todavía.</td></tr>`;
+                historyList.innerHTML = '<tr><td colspan="4">No hay documentos firmados todavía.</td></tr>';
                 ultimoPDFId = null;
                 if (btnDownloadHeader) btnDownloadHeader.style.display = 'none';
                 if (btnVaciarHistorial) btnVaciarHistorial.style.display = 'none';
@@ -548,16 +677,20 @@ function cargarHistorialDeEmpresa(tenantUid) {
             docs.forEach((data) => {
                 const tr = document.createElement('tr');
                 const fechaFirma = toDate(data.fechaFirma);
+                const nombres = FE.firmantesDe(data).filter((f) => f.firmado).map((f) => f.nombre || 'Firmante');
+                const codigo = data.codigoVerificacion
+                    ? `<br><span class="codigo-chico" title="Código de verificación">Cód. ${escapeHtml(data.codigoVerificacion)}</span>`
+                    : '';
 
                 tr.innerHTML = `
-                    <td><strong>${escapeHtml(data.nombreArchivo || 'Documento')}</strong></td>
+                    <td><strong>${escapeHtml(data.nombreArchivo || 'Documento')}</strong>${codigo}</td>
                     <td>${escapeHtml(formatDateTime(fechaFirma))}</td>
-                    <td><span class="badge badge-signed">${escapeHtml(data.afiliadoNombre || 'Firmante')}</span></td>
+                    <td><span class="badge badge-signed">${escapeHtml(nombres.join(', ') || 'Firmante')}</span></td>
                     <td class="td-actions">
-                        <button class="icon-btn" title="Descargar" onclick="descargarPDF('${data.id}')" style="color: var(--success-color);">
+                        <button class="icon-btn" title="Descargar PDF firmado con constancia" aria-label="Descargar" onclick="descargarPDF('${data.id}', this)" style="color: var(--success-color);">
                             <i class="fa-solid fa-download"></i>
                         </button>
-                        <button class="icon-btn" title="Eliminar" onclick="eliminarAuditoria('${data.id}')" style="color: var(--danger-color);">
+                        <button class="icon-btn" title="Eliminar" aria-label="Eliminar" onclick="eliminarAuditoria('${data.id}')" style="color: var(--danger-color);">
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </td>
@@ -566,7 +699,7 @@ function cargarHistorialDeEmpresa(tenantUid) {
             });
         }, (error) => {
             console.error(error);
-            historyList.innerHTML = `<tr><td colspan="4">Error al cargar historial.</td></tr>`;
+            historyList.innerHTML = '<tr><td colspan="4">Error al cargar historial.</td></tr>';
         });
 }
 
@@ -574,43 +707,79 @@ function cargarHistorialDeEmpresa(tenantUid) {
 // 4. DESCARGA Y HERRAMIENTAS
 // ----------------------------------------------------
 
-window.copiarLink = function(link) {
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(link).then(() => {
-            alert("¡Link copiado!");
-        }).catch(() => copiarLinkFallback(link));
-        return;
+async function copiarAlPortapapeles(texto) {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(texto);
+            return true;
+        }
+    } catch (e) { /* pruebo el método viejo */ }
+    try {
+        const input = document.createElement('textarea');
+        input.value = texto;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(input);
+        return ok;
+    } catch (e) {
+        return false;
     }
+}
 
-    copiarLinkFallback(link);
+window.copiarLink = async function(link) {
+    const ok = await copiarAlPortapapeles(link);
+    if (ok) FE.toast('¡Link copiado! Pegalo en WhatsApp.', 'ok');
+    else FE.toast('No se pudo copiar. Link: ' + link, 'info', 9000);
 };
 
-function copiarLinkFallback(link) {
-    const input = document.createElement('textarea');
-    input.value = link;
-    input.style.position = 'fixed';
-    input.style.opacity = '0';
-    document.body.appendChild(input);
-    input.select();
-    document.execCommand('copy');
-    document.body.removeChild(input);
-    alert("¡Link copiado!");
+// Agrega al batch el borrado del documento y de todas sus partes. Devuelve cuántas operaciones sumó.
+function borrarEnLote(batch, id, data) {
+    const ref = db.collection('auditorias').doc(id);
+    const total = Math.max(0, Number(data && data.partesTotal) || 0);
+    for (let n = 0; n < total; n++) batch.delete(ref.collection('partes').doc(String(n)));
+    batch.delete(ref);
+    return total + 1;
 }
 
 window.eliminarAuditoria = async function(id) {
-    if (!confirm("¿Eliminar este documento del sistema?")) return;
+    const seguro = await FE.confirmar({
+        titulo: '¿Eliminar este documento?',
+        texto: 'Se borra del sistema junto con su PDF. El código de verificación público, si existe, se mantiene.',
+        si: 'Eliminar',
+        peligro: true
+    });
+    if (!seguro) return;
 
     try {
-        await db.collection('auditorias').doc(id).delete();
+        let data = docsCache[id];
+        if (!data) {
+            const snap = await db.collection('auditorias').doc(id).get();
+            data = snap.exists ? snap.data() : {};
+        }
+        const batch = db.batch();
+        borrarEnLote(batch, id, data);
+        await batch.commit();
+        delete docsCache[id];
+        FE.toast('Documento eliminado.', 'ok');
     } catch (error) {
         console.error(error);
-        alert("No se pudo eliminar el documento.");
+        FE.toast('No se pudo eliminar el documento: ' + friendlyFirebaseError(error), 'error', 6000);
     }
 };
 
 window.vaciarHistorial = async function() {
     if (!currentTenantId) return;
-    if (!confirm("¿Vaciar todo el historial de documentos firmados de esta empresa?")) return;
+    const seguro = await FE.confirmar({
+        titulo: '¿Vaciar el historial?',
+        texto: 'Se borran todos los documentos firmados de esta empresa, con sus PDFs. No se puede deshacer.',
+        si: 'Vaciar historial',
+        peligro: true
+    });
+    if (!seguro) return;
 
     const buttonText = btnVaciarHistorial?.innerHTML;
     try {
@@ -620,35 +789,31 @@ window.vaciarHistorial = async function() {
         }
 
         const snapshot = await db.collection('auditorias')
-            .where("tenantId", "==", currentTenantId)
-            .where("estado", "==", "Firmado")
+            .where('tenantId', '==', currentTenantId)
+            .where('estado', '==', 'Firmado')
             .get();
 
         if (snapshot.empty) {
-            alert("No hay documentos firmados para eliminar.");
+            FE.toast('No hay documentos firmados para eliminar.', 'info');
             return;
         }
 
         let batch = db.batch();
-        let operations = 0;
-        const commits = [];
-
-        snapshot.docs.forEach((doc) => {
-            batch.delete(doc.ref);
-            operations++;
-            if (operations === 450) {
-                commits.push(batch.commit());
+        let operaciones = 0;
+        for (const doc of snapshot.docs) {
+            const necesarias = Math.max(0, Number(doc.data().partesTotal) || 0) + 1;
+            if (operaciones + necesarias > 450) {
+                await batch.commit();
                 batch = db.batch();
-                operations = 0;
+                operaciones = 0;
             }
-        });
-
-        if (operations > 0) commits.push(batch.commit());
-        await Promise.all(commits);
-        alert("Historial vaciado.");
+            operaciones += borrarEnLote(batch, doc.id, doc.data());
+        }
+        if (operaciones > 0) await batch.commit();
+        FE.toast('Historial vaciado.', 'ok');
     } catch (error) {
         console.error(error);
-        alert("No se pudo vaciar el historial.");
+        FE.toast('No se pudo vaciar el historial: ' + friendlyFirebaseError(error), 'error', 6000);
     } finally {
         if (btnVaciarHistorial) {
             btnVaciarHistorial.disabled = false;
@@ -661,117 +826,45 @@ window.descargarUltimoPDF = function() {
     if (ultimoPDFId) descargarPDF(ultimoPDFId);
 };
 
-window.descargarPDF = async function(id) {
+window.descargarPDF = async function(id, boton) {
+    const htmlBoton = boton ? boton.innerHTML : null;
     try {
+        if (boton) {
+            boton.disabled = true;
+            boton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        }
         const docSnapshot = await db.collection('auditorias').doc(id).get();
         if (!docSnapshot.exists) {
-            alert("El documento ya no existe.");
+            FE.toast('El documento ya no existe.', 'error');
             return;
         }
 
-        const data = docSnapshot.data();
-        const existingPdfBytes = await fetch(data.pdfBase64).then(res => res.arrayBuffer());
-        const pdfDoc = await PDFLib.PDFDocument.load(existingPdfBytes);
-        const fontBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
-        const fontNormal = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
-        const pages = pdfDoc.getPages();
-        const modoFirma = data.modoFirma || 'misma_hoja';
-        const base64Firma = data.firmaBase64;
-        const signatureImage = base64Firma ? await pdfDoc.embedPng(base64Firma) : null;
-
-        if (modoFirma === 'todas_las_hojas') {
-            pages.forEach((page) => drawSignatureBlock(page, signatureImage, fontBold, fontNormal, data));
-        } else if (modoFirma === 'hoja_nueva') {
-            const legalPage = pdfDoc.addPage(PDFLib.PageSizes.A4);
-            legalPage.drawText('CONSTANCIA DE FIRMA ELECTRÓNICA', {
-                x: 50,
-                y: legalPage.getSize().height - 60,
-                size: 14,
-                font: fontBold
-            });
-            legalPage.drawText(`Documento original: ${safePdfText(data.nombreArchivo || 'Documento')}`, {
-                x: 50,
-                y: legalPage.getSize().height - 85,
-                size: 9,
-                font: fontNormal
-            });
-            drawSignatureBlock(legalPage, signatureImage, fontBold, fontNormal, data);
-        } else {
-            drawSignatureBlock(pages[pages.length - 1], signatureImage, fontBold, fontNormal, data);
-        }
-
-        const pdfBytes = await pdfDoc.save();
+        const original = docSnapshot.data();
+        const data = Object.assign({}, original, {
+            empresaNombre: original.empresaNombre || (empresaActual && empresaActual.nombre) || ''
+        });
+        const pdfBytes = await generarPdfFirmado(db, id, data);
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
         const link = document.createElement('a');
         const objectUrl = URL.createObjectURL(blob);
         const baseName = (data.nombreArchivo || 'documento.pdf').replace(/\.pdf$/i, '');
         link.href = objectUrl;
         link.download = `${baseName}_FIRMADO.pdf`;
+        document.body.appendChild(link);
         link.click();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+        FE.toast('PDF firmado descargado, con la hoja de constancia al final.', 'ok');
     } catch (error) {
         console.error(error);
-        alert("Error al generar PDF.");
+        FE.toast('Error al generar el PDF: ' + friendlyFirebaseError(error), 'error', 6000);
+    } finally {
+        if (boton) {
+            boton.disabled = false;
+            boton.innerHTML = htmlBoton;
+        }
     }
 };
-
-function drawSignatureBlock(page, signatureImage, fontBold, fontNormal, data) {
-    const signatureWidth = 160;
-    const signatureHeight = 80;
-    const { x, y } = getSignatureCoordinates(page, data.posicionFirma, signatureWidth, signatureHeight);
-    const fechaFirma = formatDateTime(toDate(data.fechaFirma) || new Date());
-
-    if (signatureImage) {
-        page.drawImage(signatureImage, {
-            x,
-            y,
-            width: signatureWidth,
-            height: signatureHeight
-        });
-    }
-
-    const textY = Math.max(32, y - 14);
-    page.drawText(`Firmante: ${safePdfText(data.afiliadoNombre || 'N/A')}`, {
-        x,
-        y: textY,
-        size: 9,
-        font: fontBold
-    });
-    page.drawText(`DNI: ${safePdfText(data.afiliadoDNI || '---')}`, {
-        x,
-        y: textY - 11,
-        size: 8,
-        font: fontNormal
-    });
-    page.drawText(`Fecha: ${safePdfText(fechaFirma)}`, {
-        x,
-        y: textY - 22,
-        size: 8,
-        font: fontNormal
-    });
-}
-
-function getSignatureCoordinates(page, position, signatureWidth, signatureHeight) {
-    const { width, height } = page.getSize();
-    const normalizedPosition = position || 'abajo_derecha';
-    const [, horizontal = 'derecha'] = normalizedPosition.split('_');
-    const vertical = normalizedPosition.startsWith('centro') ? 'centro' : normalizedPosition.split('_')[0];
-    const marginX = 50;
-    const marginBottom = 70;
-
-    let x = marginX;
-    if (horizontal === 'centro') x = (width - signatureWidth) / 2;
-    if (horizontal === 'derecha') x = width - signatureWidth - marginX;
-
-    let y = marginBottom;
-    if (vertical === 'centro') y = (height - signatureHeight) / 2;
-    if (vertical === 'arriba') y = height - signatureHeight - marginBottom;
-
-    return {
-        x: Math.max(20, x),
-        y: Math.max(70, y)
-    };
-}
 
 // ----------------------------------------------------
 // 5. UTILIDADES
@@ -848,10 +941,6 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
-}
-
-function safePdfText(value) {
-    return String(value).replace(/[^\x20-\x7EÀ-ÿ]/g, '');
 }
 
 function friendlyFirebaseError(error) {
