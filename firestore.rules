@@ -1,40 +1,234 @@
 rules_version = '2';
+
+// FirmaExpress Pro - Reglas de Firestore (plan Spark, sin Storage ni Functions)
+// Colecciones:
+//   empresas/{uid}                       datos de cada empresa (tenant)
+//   auditorias/{id}                      documento a firmar (estado Pendiente/Firmado)
+//   auditorias/{id}/partes/{n}           PDF partido en trozos base64 (~700 KB c/u)
+//   plantillas/{id}                      PDF guardado como plantilla por la empresa
+//   plantillas/{id}/partes/{n}           trozos de la plantilla
+//   verificaciones/{codigo}              datos públicos NO sensibles para verificar.html
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Función para verificar si el usuario es el Super Admin
+
+    // ---------- Helpers generales ----------
     function isSuperAdmin() {
       return request.auth != null && request.auth.token.email == "matias@firmaexpress.com";
     }
 
-    // Reglas para la colección de Empresas (Clientes)
-    match /empresas/{empresaId} {
-      // El Super Admin puede hacer todo
-      allow read, write: if isSuperAdmin();
-      
-      // Cada empresa puede leer sus propios datos
-      allow read: if request.auth != null && request.auth.uid == empresaId;
-      
-      // Las empresas no pueden editar sus datos comerciales críticos (nombre, whatsapp, activa)
-      // pero podríamos permitirles editar el logo o color si quisiéramos.
-      // Por ahora, solo lectura para ellos.
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Reglas para la colección de Auditorías (Documentos)
-    match /auditorias/{auditId} {
-      // El Super Admin puede hacer todo
-      allow read, write: if isSuperAdmin();
-      
-      // Los inquilinos (empresas) pueden gestionar sus propias auditorías
-      allow create: if request.auth != null && request.resource.data.tenantId == request.auth.uid;
-      allow read, update, delete: if request.auth != null && resource.data.tenantId == request.auth.uid;
+    function auditoriaPath(id) {
+      return /databases/$(database)/documents/auditorias/$(id);
+    }
 
-      // EL PROCESO DE FIRMA (Público con el link único)
-      // Permite leer si aún no está firmado, y actualizar para firmar.
+    function plantillaPath(id) {
+      return /databases/$(database)/documents/plantillas/$(id);
+    }
+
+    function esStr(v, minLen, maxLen) {
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+
+    // ---------- Empresas ----------
+    match /empresas/{empresaId} {
+      allow read, write: if isSuperAdmin();
+      allow read: if isSignedIn() && request.auth.uid == empresaId;
+    }
+
+    // ---------- Auditorías (documentos a firmar) ----------
+    match /auditorias/{auditId} {
+
+      // Alta de un documento nuevo por la empresa dueña.
+      // Nace Pendiente, sin firmas, sin código de verificación.
+      function altaValida() {
+        let d = request.resource.data;
+        return isSignedIn()
+          && d.tenantId == request.auth.uid
+          && d.estado == 'Pendiente'
+          && !('codigoVerificacion' in d)
+          && !('fechaFirma' in d)
+          && d.get('firmadosCount', 0) == 0
+          && d.get('firmantes', {}) is map
+          && d.get('firmantes', {}).size() == 0
+          && d.get('firmantesTotal', 1) is int
+          && d.get('firmantesTotal', 1) >= 1
+          && d.get('firmantesTotal', 1) <= 5
+          && d.get('partesTotal', 0) is int
+          && d.get('partesTotal', 0) >= 0
+          && d.get('partesTotal', 0) <= 20
+          && (!('pdfBase64' in d) || d.pdfBase64 is string)
+          && (!('hashOriginal' in d) || esStr(d.hashOriginal, 64, 64))
+          && (!('nombreArchivo' in d) || esStr(d.nombreArchivo, 0, 300));
+      }
+
+      // Validación de la entrada de UN firmante dentro del map firmantes.
+      function firmanteValido(f) {
+        return f is map
+          && f.keys().hasOnly(['nombre', 'dni', 'firmaBase64', 'fecha', 'hashVerificado',
+                               'conformidad', 'evidencia', 'etiqueta'])
+          && esStr(f.nombre, 2, 120)
+          && esStr(f.dni, 5, 20)
+          && esStr(f.firmaBase64, 50, 300000)
+          && f.conformidad == true
+          && f.fecha == request.time
+          && (!('hashVerificado' in f) || f.hashVerificado == null || esStr(f.hashVerificado, 64, 64))
+          && (!('evidencia' in f) || (f.evidencia is map && f.evidencia.size() <= 25))
+          && (!('etiqueta' in f) || esStr(f.etiqueta, 0, 120));
+      }
+
+      // Si el documento tiene hash original, el firmante tiene que haber visto ESE PDF.
+      function hashCoincide(f, antes) {
+        return !('hashOriginal' in antes) || antes.hashOriginal == null
+          || f.get('hashVerificado', null) == antes.hashOriginal;
+      }
+
+      function entradaOk(after, antes, added, k) {
+        return !(k in added)
+          || (firmanteValido(after.firmantes[k]) && hashCoincide(after.firmantes[k], antes));
+      }
+
+      // Firma pública (con el link): solo agrega SU entrada en firmantes,
+      // suma 1 a firmadosCount y, si es el último, pasa a Firmado con código y fecha del servidor.
+      function firmaValida() {
+        let antes = resource.data;
+        let after = request.resource.data;
+        let total = antes.get('firmantesTotal', 1);
+        let prevCount = antes.get('firmadosCount', 0);
+        let fDiff = after.get('firmantes', {}).diff(antes.get('firmantes', {}));
+        let added = fDiff.addedKeys();
+        let nuevos = prevCount + 1;
+        return antes.estado == 'Pendiente'
+          && after.diff(antes).affectedKeys().hasOnly(['firmantes', 'firmadosCount', 'estado',
+                                                       'fechaFirma', 'codigoVerificacion'])
+          && after.firmantes is map
+          && added.size() == 1
+          && fDiff.changedKeys().size() == 0
+          && fDiff.removedKeys().size() == 0
+          && added.hasOnly(['1', '2', '3', '4', '5'][0:total])
+          && after.firmadosCount == nuevos
+          && entradaOk(after, antes, added, '1')
+          && entradaOk(after, antes, added, '2')
+          && entradaOk(after, antes, added, '3')
+          && entradaOk(after, antes, added, '4')
+          && entradaOk(after, antes, added, '5')
+          && (
+               (nuevos == total
+                 && after.estado == 'Firmado'
+                 && after.fechaFirma == request.time
+                 && after.codigoVerificacion is string
+                 && after.codigoVerificacion.matches('^[A-Z0-9]{8}$'))
+               ||
+               (nuevos < total
+                 && after.estado == 'Pendiente'
+                 && !('codigoVerificacion' in after)
+                 && !('fechaFirma' in after))
+             );
+      }
+
+      // La empresa solo puede tocar datos auxiliares mientras está Pendiente
+      // (teléfonos del cliente, último recordatorio). Un documento Firmado NO se modifica.
+      function edicionEmpresaValida() {
+        return isSignedIn()
+          && resource.data.tenantId == request.auth.uid
+          && resource.data.estado == 'Pendiente'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['telefonos', 'ultimoRecordatorio']);
+      }
+
+      allow read, write: if isSuperAdmin();
+
+      // Empresa dueña
+      allow create: if altaValida();
+      allow read: if isSignedIn() && resource.data.tenantId == request.auth.uid;
+      allow update: if edicionEmpresaValida();
+      allow delete: if isSignedIn() && resource.data.tenantId == request.auth.uid;
+
+      // Firmante con el link
       allow get: if resource.data.estado == 'Pendiente';
-      // Permitir al cliente firmar (solo pasar de Pendiente a Firmado)
-      allow update: if resource.data.estado == 'Pendiente' 
-                    && request.resource.data.estado == 'Firmado';
+      allow update: if firmaValida();
+
+      // ---- Partes del PDF ----
+      match /partes/{parteId} {
+        function padre() {
+          return get(auditoriaPath(auditId)).data;
+        }
+        function esDuenio() {
+          return isSignedIn() && exists(auditoriaPath(auditId))
+            && padre().tenantId == request.auth.uid;
+        }
+
+        allow read, write: if isSuperAdmin();
+        // Lectura pública solo mientras el documento está Pendiente
+        allow read: if exists(auditoriaPath(auditId)) && padre().estado == 'Pendiente';
+        allow read, delete: if esDuenio();
+        allow create: if esDuenio()
+          && padre().estado == 'Pendiente'
+          && padre().get('firmadosCount', 0) == 0
+          && request.resource.data.keys().hasOnly(['n', 'data'])
+          && request.resource.data.n is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 750000;
+      }
+    }
+
+    // ---------- Plantillas (por empresa) ----------
+    match /plantillas/{plantillaId} {
+      allow read, write: if isSuperAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.tenantId == request.auth.uid
+        && esStr(request.resource.data.nombre, 1, 300)
+        && request.resource.data.partesTotal is int
+        && request.resource.data.partesTotal >= 1
+        && request.resource.data.partesTotal <= 20;
+      allow read, delete: if isSignedIn() && resource.data.tenantId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.tenantId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'usos', 'ultimoUso']);
+
+      match /partes/{parteId} {
+        function esDuenio() {
+          return isSignedIn() && exists(plantillaPath(plantillaId))
+            && get(plantillaPath(plantillaId)).data.tenantId == request.auth.uid;
+        }
+        allow read, write: if isSuperAdmin();
+        allow read, delete: if esDuenio();
+        allow create: if esDuenio()
+          && request.resource.data.keys().hasOnly(['n', 'data'])
+          && request.resource.data.n is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 750000;
+      }
+    }
+
+    // ---------- Verificaciones públicas ----------
+    // Se crean en la MISMA transacción en la que el documento pasa de Pendiente a Firmado.
+    match /verificaciones/{codigo} {
+      function creacionValida() {
+        let d = request.resource.data;
+        let antes = get(auditoriaPath(d.auditId)).data;
+        let despues = getAfter(auditoriaPath(d.auditId)).data;
+        return codigo.matches('^[A-Z0-9]{8}$')
+          && d.keys().hasOnly(['auditId', 'nombreArchivo', 'empresaNombre', 'firmantes',
+                               'cantidadFirmantes', 'hashOriginal', 'fechaFirma', 'estado'])
+          && d.auditId is string
+          && antes.estado == 'Pendiente'
+          && despues.estado == 'Firmado'
+          && despues.codigoVerificacion == codigo
+          && d.estado == 'Firmado'
+          && d.fechaFirma == request.time
+          && d.firmantes is list
+          && d.firmantes.size() <= 5
+          && d.get('hashOriginal', null) == antes.get('hashOriginal', null)
+          && d.get('nombreArchivo', '') == antes.get('nombreArchivo', '');
+      }
+
+      allow get: if true;
+      allow create: if creacionValida();
+      allow read, update, delete: if isSuperAdmin();
     }
   }
 }
