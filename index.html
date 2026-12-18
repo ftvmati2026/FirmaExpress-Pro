@@ -1,15 +1,344 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-AR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FirmaExpress Pro - Redireccionando...</title>
-    <script>
-        // Redirigir a app.html o login.html según el estado
-        window.location.href = "app.html";
-    </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FirmaExpress Pro · Firma electrónica desde el celular en 1 minuto</title>
+<meta name="description" content="Tus clientes firman tus PDFs desde el celular en 1 minuto, con el dedo y sin instalar nada. Constancia con IP, fecha, dispositivo, huella SHA-256 y QR. Firma electrónica (Ley 25.506). Probá la demo.">
+<meta name="theme-color" content="#f7f3ea">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://firmaexpresspro.vercel.app/">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/landing/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/landing/icon-192.png">
+<link rel="apple-touch-icon" href="assets/landing/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:site_name" content="FirmaExpress Pro">
+<meta property="og:title" content="FirmaExpress Pro · Tus clientes firman desde el celular en 1 minuto">
+<meta property="og:description" content="Sin imprimir, sin escanear, sin ir a tu oficina. Mandás el link por WhatsApp y recibís el PDF firmado con constancia.">
+<meta property="og:url" content="https://firmaexpresspro.vercel.app/">
+<meta property="og:image" content="https://firmaexpresspro.vercel.app/assets/landing/og-firmaexpress.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FirmaExpress Pro: tus clientes firman desde el celular en 1 minuto">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="FirmaExpress Pro · Firma electrónica desde el celular">
+<meta name="twitter:description" content="Sin imprimir, sin escanear, sin ir a tu oficina.">
+<meta name="twitter:image" content="https://firmaexpresspro.vercel.app/assets/landing/og-firmaexpress.jpg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/landing/landing.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "FirmaExpress Pro",
+  "url": "https://firmaexpresspro.vercel.app/",
+  "image": "https://firmaexpresspro.vercel.app/assets/landing/og-firmaexpress.jpg",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web, Android, iOS",
+  "inLanguage": "es-AR",
+  "description": "Firma electrónica desde el celular para Argentina: subís el PDF, mandás el link por WhatsApp y recibís el documento firmado con constancia (IP, fecha, dispositivo, huella SHA-256 y QR de verificación).",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "ARS",
+    "description": "Prueba gratis 14 días"
+  },
+  "areaServed": "AR",
+  "publisher": {
+    "@type": "Organization",
+    "name": "MatIAs Soluciones Inteligentes",
+    "email": "matias.ia.contacto@gmail.com",
+    "telephone": "+54 9 261 559-2708",
+    "logo": "https://firmaexpresspro.vercel.app/assets/landing/matias-logo.webp"
+  }
+}
+</script>
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-    Redireccionando...
+
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="top" id="top">
+  <div class="top__bg" aria-hidden="true"></div>
+  <div class="wrap top__in">
+    <a class="brand" href="#contenido" aria-label="FirmaExpress Pro, inicio">
+      <img src="assets/landing/firmaexpress-logo.webp" width="480" height="197" alt="FirmaExpress Pro">
+    </a>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#incluye">Qué incluye</a>
+      <a href="#validez">Validez legal</a>
+      <a href="#planes">Planes</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <div class="top__actions">
+      <a class="link-ingresar" href="login.html">Ingresar</a>
+      <a class="btn btn--ink btn--sm" href="demo.html">Probar la demo</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <p class="eyebrow">Firma electrónica · Hecho en Mendoza para toda la Argentina</p>
+        <h1 class="h1" aria-label="Tus clientes firman desde el celular en 1 minuto.">
+          <span class="ln"><span>Tus clientes firman</span></span>
+          <span class="ln"><span>desde el celular</span></span>
+          <span class="ln"><span><em>en 1 minuto.</em></span></span>
+        </h1>
+        <svg class="firma-trazo" viewBox="0 0 420 70" aria-hidden="true" focusable="false">
+          <path pathLength="1" d="M8 52 C 22 20, 40 8, 48 22 C 56 36, 34 60, 30 46 C 26 32, 62 16, 74 30 C 82 40, 70 56, 82 50 C 96 42, 104 26, 112 34 C 118 42, 108 54, 120 48 C 134 40, 142 30, 150 38 C 156 46, 150 54, 162 48 C 180 38, 196 30, 204 40 C 210 50, 196 58, 214 50 C 250 34, 300 40, 410 30"/>
+        </svg>
+        <p class="lead">Sin imprimir, sin escanear, sin ir a tu oficina. Subís el PDF, mandás el link por WhatsApp y te vuelve firmado con constancia.</p>
+        <div class="cta-row">
+          <a class="btn btn--ink btn--shine" href="demo.html">Probar la demo</a>
+          <a class="btn btn--line js-wa" data-msg="general" href="https://wa.me/5492615592708?text=Hola!%20Vi%20FirmaExpress%20Pro%20en%20la%20web%20y%20quiero%20hacer%20una%20consulta." target="_blank" rel="noopener">
+            <svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.3 21.7l5-1.3A9.7 9.7 0 1 0 12 2.2Zm0 17.7c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9Zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3v-.5l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.6-.3Z"/></svg>
+            Hablar por WhatsApp
+          </a>
+        </div>
+        <p class="hero__aux">¿Preferís verlo con alguien? <a class="js-wa" data-msg="videollamada" href="https://wa.me/5492615592708?text=Hola!%20Quiero%20coordinar%20una%20videollamada%20de%2010%20minutos%20para%20ver%20FirmaExpress%20Pro." target="_blank" rel="noopener">Pedí una videollamada de 10 min</a> por WhatsApp.</p>
+      </div>
+
+      <div class="hero__visual">
+        <div class="phone" aria-label="Demo: un cliente recibe el link por WhatsApp y firma con el dedo">
+          <div class="phone__screen">
+            <video id="heroVideo" src="assets/landing/demo-celu.mp4" poster="assets/landing/demo-celu-poster.webp" muted loop playsinline autoplay preload="metadata" width="320" height="720"></video>
+            <button class="phone__play" type="button" hidden aria-label="Reproducir demo">▶</button>
+          </div>
+        </div>
+        <div class="sello" aria-hidden="true">
+          <span class="sello__ok">✓ Firmado</span>
+          <span class="sello__meta">Juan Pérez · DNI 21.567.489</span>
+          <span class="sello__hash">SHA-256 · 9f2c…e41a</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <ul class="cifras" aria-label="En números">
+        <li class="reveal"><b><span class="count" data-to="1">1</span> min</b><span>para firmar desde el celu</span></li>
+        <li class="reveal"><b><span class="count" data-to="3">3</span> pasos</b><span>de punta a punta</span></li>
+        <li class="reveal"><b><span class="count" data-to="0">0</span> apps</b><span>para instalar</span></li>
+        <li class="reveal"><b><span class="count" data-to="14">14</span> días</b><span>de prueba gratis</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- PROBLEMA -->
+  <section class="sec" id="problema">
+    <div class="wrap two">
+      <div class="reveal">
+        <p class="kicker">El problema</p>
+        <h2 class="h2">Un papel para firmar no debería costarte una semana.</h2>
+        <p class="body">Le mandás el PDF al cliente. Lo tiene que imprimir, firmar, escanear o sacarle una foto, y reenviártelo. O peor: venir hasta tu oficina. Mientras tanto, el trámite queda frenado.</p>
+      </div>
+      <div class="hoja reveal" aria-label="El circuito de siempre">
+        <p class="hoja__tit">El circuito de siempre</p>
+        <ul class="tachado">
+          <li><s>Imprimir el documento</s></li>
+          <li><s>Firmar a mano y escanear</s></li>
+          <li><s>Pedir permiso en el trabajo para ir a firmar</s></li>
+          <li><s>Fotos torcidas y borrosas por WhatsApp</s></li>
+          <li><s>“Mañana te lo mando”</s></li>
+        </ul>
+        <p class="hoja__nuevo">Ahora: un link, una firma con el dedo, listo.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMO FUNCIONA -->
+  <section class="sec sec--alt" id="como-funciona">
+    <div class="wrap">
+      <p class="kicker reveal">Cómo funciona</p>
+      <h2 class="h2 reveal">Tres pasos. Ninguno es imprimir.</h2>
+      <ol class="pasos">
+        <li class="reveal">
+          <span class="num">1</span>
+          <h3>Subís el PDF</h3>
+          <p>Cargás el documento en tu panel y elegís dónde va la firma: en la misma hoja, en todas o en una hoja anexa.</p>
+        </li>
+        <li class="reveal">
+          <span class="num">2</span>
+          <h3>Mandás el link por WhatsApp</h3>
+          <p>El sistema genera un link único. Tu cliente lo abre en el celular, completa sus datos y firma con el dedo.</p>
+        </li>
+        <li class="reveal">
+          <span class="num">3</span>
+          <h3>Recibís el PDF firmado</h3>
+          <p>Te llega el aviso al instante y el PDF queda con su constancia: IP, fecha y hora, dispositivo, huella SHA-256 y QR.</p>
+        </li>
+      </ol>
+
+      <div class="demo reveal">
+        <div class="demo__txt">
+          <h3 class="h3">Mirá el recorrido completo</h3>
+          <p>Del panel al WhatsApp del cliente y de vuelta, en 3 minutos y medio.</p>
+          <a class="btn btn--line btn--sm" href="demo.html">O firmá vos un documento de prueba</a>
+        </div>
+        <div class="demo__video">
+          <video controls preload="none" playsinline poster="assets/landing/demo-completa-poster.webp" width="960" height="508">
+            <source src="assets/landing/demo-completa.mp4" type="video/mp4">
+            Tu navegador no puede reproducir este video. Probá la demo en demo.html.
+          </video>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUE INCLUYE -->
+  <section class="sec" id="incluye">
+    <div class="wrap">
+      <p class="kicker reveal">Qué incluye</p>
+      <h2 class="h2 reveal">Todo lo que necesitás para que firmen sin vueltas.</h2>
+      <div class="bento">
+        <article class="b b--firma reveal">
+          <h3>Firma con el dedo</h3>
+          <p>Desde cualquier celular, tablet o compu. Sin app, sin crear cuenta, sin descargar nada.</p>
+          <svg class="b__trazo" viewBox="0 0 220 60" aria-hidden="true"><path d="M6 44 C 20 14, 36 10, 40 26 C 44 40, 26 50, 30 38 C 36 22, 60 20, 66 34 C 70 44, 62 50, 74 44 C 90 34, 98 28, 106 38 C 112 46, 104 52, 118 46 C 150 30, 180 34, 214 26"/></svg>
+        </article>
+        <article class="b b--constancia reveal">
+          <h3>Constancia de cada firma</h3>
+          <p>Cada documento firmado lleva su registro técnico, listo para mostrar si hace falta.</p>
+          <dl class="ticket">
+            <div><dt>IP</dt><dd>181.x.x.x</dd></div>
+            <div><dt>Fecha</dt><dd>18/12/2026 · 14:28</dd></div>
+            <div><dt>Dispositivo</dt><dd>Android · Chrome</dd></div>
+            <div><dt>Huella</dt><dd>SHA-256 9f2c…e41a</dd></div>
+            <div><dt>QR</dt><dd>Verificación pública</dd></div>
+          </dl>
+        </article>
+        <article class="b reveal"><h3>Varios firmantes</h3><p>Un mismo documento para todas las partes, cada una desde su celular.</p></article>
+        <article class="b reveal"><h3>Página pública de verificación</h3><p>Cualquiera escanea el QR y comprueba que el PDF no fue alterado.</p></article>
+        <article class="b reveal"><h3>Aviso al instante</h3><p>Te enterás apenas firman. Nada de perseguir a nadie.</p></article>
+        <article class="b reveal"><h3>QR de mostrador</h3><p>Lo imprimís una vez y tus clientes firman en la recepción con su propio celu.</p></article>
+        <article class="b reveal"><h3>Plantillas</h3><p>Guardás tus documentos de siempre y los reenviás en segundos.</p></article>
+        <article class="b reveal"><h3>Tu logo y tus colores</h3><p>Tu cliente ve tu marca, no la nuestra.</p></article>
+        <article class="b b--num reveal"><p class="b__big"><span class="count" data-to="10">10</span> MB</p><p>PDFs de hasta 10 MB por documento.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- RUBROS -->
+  <section class="sec sec--alt" id="rubros">
+    <div class="wrap">
+      <p class="kicker reveal">Para quién es</p>
+      <h2 class="h2 reveal">Para cualquiera que hoy persigue firmas.</h2>
+      <dl class="rubros">
+        <div class="reveal"><dt>Abogados</dt><dd>El convenio de honorarios o la conformidad del cliente, firmada esa misma tarde sin que pise el estudio.</dd></div>
+        <div class="reveal"><dt>Contadores</dt><dd>La carta de conformidad del balance o la autorización para operar en nombre del cliente, sin ida y vuelta de papeles.</dd></div>
+        <div class="reveal"><dt>Inmobiliarias</dt><dd>La reserva y el inventario del alquiler firmados por el inquilino desde donde esté.</dd></div>
+        <div class="reveal"><dt>Clínicas y consultorios</dt><dd>El consentimiento y la ficha de ingreso completos antes de que el paciente llegue a la sala de espera.</dd></div>
+        <div class="reveal"><dt>Gimnasios</dt><dd>El reglamento y el deslinde de responsabilidad firmados en la recepción con el QR de mostrador.</dd></div>
+        <div class="reveal"><dt>Escuelas</dt><dd>La autorización para la salida educativa firmada por madre, padre o tutor desde el celu.</dd></div>
+        <div class="reveal"><dt>Recursos humanos</dt><dd>Políticas internas, acuerdos de confidencialidad y notificaciones al personal, con constancia de cada firma.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- VALIDEZ -->
+  <section class="sec" id="validez">
+    <div class="wrap two two--legal">
+      <div class="reveal">
+        <p class="kicker">Validez legal</p>
+        <h2 class="h2">Firma electrónica, explicada sin humo.</h2>
+      </div>
+      <div class="legal reveal">
+        <p>FirmaExpress Pro genera una <strong>firma electrónica</strong> en los términos de la <strong>Ley 25.506, artículo 5</strong>. Es válida cuando las partes la aceptan como forma de firmar; por eso conviene que tu documento lo diga en una cláusula.</p>
+        <p>Si alguien la desconoce, quien la invoca tiene que probarla. Para eso está la constancia: IP, fecha y hora, dispositivo, huella SHA-256 del PDF y QR de verificación.</p>
+        <p>No es “firma digital”: esa requiere un certificado emitido por un certificador licenciado. Y no sirve para testamentos, actos del derecho de familia, actos personalísimos ni para lo que la ley exige hacer con escritura pública u otras formalidades.</p>
+        <p class="nota">Esto es información general, no asesoramiento legal. Ante un caso puntual, consultá con tu abogado.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANES -->
+  <section class="sec sec--alt" id="planes">
+    <div class="wrap">
+      <p class="kicker reveal">Planes</p>
+      <h2 class="h2 reveal">Empezá gratis. Seguí si te sirve.</h2>
+      <div class="planes" id="planesGrid">
+        <!-- Se completa desde assets/landing/landing.js (constante PLANES). -->
+      </div>
+      <noscript><p class="body">Prueba gratis 14 días y Plan Profesional: consultá el precio de lanzamiento por WhatsApp al +54 9 261 559-2708.</p></noscript>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec" id="preguntas">
+    <div class="wrap two two--faq">
+      <div class="reveal">
+        <p class="kicker">Preguntas</p>
+        <h2 class="h2">Lo que todos preguntan antes de arrancar.</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>¿El cliente tiene que instalar algo?</summary>
+          <p>No. Recibe un link, lo abre en el navegador del celular, completa sus datos y firma con el dedo. No necesita app ni crear una cuenta.</p>
+        </details>
+        <details>
+          <summary>¿Es legal?</summary>
+          <p>Sí, como firma electrónica según la Ley 25.506 (art. 5): vale cuando las partes la aceptan como forma de firmar. No reemplaza a la firma digital con certificado ni sirve para testamentos o actos de familia. Más arriba lo explicamos en detalle.</p>
+        </details>
+        <details>
+          <summary>¿Y si alguien niega haber firmado?</summary>
+          <p>Cada firma queda con su constancia: IP, fecha y hora, dispositivo, nombre y DNI que cargó el firmante, huella SHA-256 del PDF y un QR que lleva a la página pública de verificación. Es la prueba con la que respaldás el documento.</p>
+        </details>
+        <details>
+          <summary>¿Cuánto tarda arrancar?</summary>
+          <p>Lo podés usar el mismo día. Probás la demo, nos escribís por WhatsApp y en una videollamada de 10 minutos dejamos tu cuenta lista, con tu logo, para mandar el primer link.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA FINAL -->
+  <section class="final">
+    <div class="wrap final__in reveal">
+      <h2 class="h2">Tu próximo documento puede volver firmado hoy.</h2>
+      <p class="lead">Probalo vos primero: firmá un documento de prueba con el dedo y mirá la constancia.</p>
+      <div class="cta-row cta-row--center">
+        <a class="btn btn--paper" href="demo.html">Probar la demo</a>
+        <a class="btn btn--line-paper js-wa" data-msg="general" href="https://wa.me/5492615592708?text=Hola!%20Vi%20FirmaExpress%20Pro%20en%20la%20web%20y%20quiero%20hacer%20una%20consulta." target="_blank" rel="noopener">Hablar por WhatsApp</a>
+      </div>
+      <p class="final__aux"><a class="js-wa" data-msg="videollamada" href="https://wa.me/5492615592708?text=Hola!%20Quiero%20coordinar%20una%20videollamada%20de%2010%20minutos%20para%20ver%20FirmaExpress%20Pro." target="_blank" rel="noopener">Pedir videollamada de 10 min</a> · Todo por WhatsApp o videollamada, sin moverte de tu lugar.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="wrap pie__in">
+    <div class="pie__marca">
+      <img src="assets/landing/matias-logo.webp" width="360" height="226" alt="MatIAs" loading="lazy" decoding="async">
+      <strong>Soluciones Inteligentes</strong>
+    </div>
+    <div class="pie__col">
+      <p class="pie__tit">FirmaExpress Pro</p>
+      <p>Firma electrónica desde el celular. Un producto de MatIAs.</p>
+      <p><a href="demo.html">Probar la demo</a> · <a href="login.html">Ingresar</a></p>
+    </div>
+    <div class="pie__col">
+      <p class="pie__tit">Contacto</p>
+      <p><a class="js-wa" data-msg="general" href="https://wa.me/5492615592708?text=Hola!%20Vi%20FirmaExpress%20Pro%20en%20la%20web%20y%20quiero%20hacer%20una%20consulta." target="_blank" rel="noopener">WhatsApp +54 9 261 559-2708</a></p>
+      <p><a href="mailto:matias.ia.contacto@gmail.com">matias.ia.contacto@gmail.com</a></p>
+    </div>
+  </div>
+  <div class="wrap pie__legal">
+    <p>© 2026 FirmaExpress Pro · MatIAs Soluciones Inteligentes · Mendoza, Argentina</p>
+  </div>
+</footer>
+
+<script src="assets/landing/landing.js" defer></script>
 </body>
 </html>
