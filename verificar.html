@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Verificar documento firmado - FirmaExpress Pro</title>
+    <meta name="description" content="Comprobá si un documento fue firmado con FirmaExpress Pro usando su código de verificación.">
+    <meta name="darkreader-lock">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="stylesheet" href="styles.css?v=v3-blindaje">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body data-theme="light" class="pagina-firma">
+    <header>
+        <div class="header-content" style="justify-content: center;">
+            <div class="logo">
+                <i class="fa-solid fa-shield-halved"></i>
+                <h1>Verificar documento</h1>
+            </div>
+        </div>
+    </header>
+
+    <main class="container firma-main">
+        <section class="card">
+            <h2><i class="fa-solid fa-magnifying-glass"></i> Código de verificación</h2>
+            <p class="subtitle">Está en la hoja de constancia del PDF firmado (8 letras y números). También podés escanear el QR.</p>
+            <form class="verif-buscar" id="formCodigo" autocomplete="off">
+                <label for="inputCodigo" class="sr-only" style="position:absolute;left:-9999px;">Código de verificación</label>
+                <input type="text" id="inputCodigo" maxlength="12" placeholder="Ej: K7M2Q9XP" inputmode="text" autocapitalize="characters" spellcheck="false">
+                <button type="submit" class="btn btn-primary" id="btnVerificar">
+                    <i class="fa-solid fa-shield-halved"></i> Verificar
+                </button>
+            </form>
+        </section>
+
+        <section class="card verif-resultado" id="resultado" hidden aria-live="polite">
+            <div class="verif-estado" id="estadoBox"></div>
+            <dl class="verif-datos" id="datos"></dl>
+        </section>
+
+        <section class="card verif-resultado" id="seccionHash" hidden>
+            <h2><i class="fa-solid fa-fingerprint"></i> Comprobar el PDF original</h2>
+            <p class="subtitle">Cargá el PDF <strong>original</strong> que se envió a firmar. Calculamos su huella (hash SHA-256) en tu dispositivo, sin subirlo a ningún lado, y la comparamos con la registrada. El PDF descargado con la firma tiene otra huella porque incluye la firma y la constancia.</p>
+            <label class="zona-soltar" id="zonaSoltar" for="inputPdf">
+                <i class="fa-solid fa-file-arrow-up"></i>
+                <span id="zonaTexto">Tocá para elegir el PDF o soltalo acá</span>
+                <input type="file" id="inputPdf" accept="application/pdf">
+            </label>
+            <div id="resultadoHash" class="verif-resultado" hidden style="margin-top: 1rem;"></div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div class="ecosistema">
+                <span class="eco-firma"><i class="fa-solid fa-file-signature"></i> FirmaExpress Pro</span>
+                <span class="eco-texto">Es un sistema del ecosistema</span>
+                <span class="eco-marca">
+                    <img src="img/logo-matias-ia.png" alt="MatIAs Soluciones Inteligentes" class="eco-logo">
+                    <strong>Soluciones Inteligentes</strong>
+                </span>
+            </div>
+            <div class="contact-info">
+                <a href="https://wa.me/5492615592708" target="_blank" rel="noopener" class="contact-item">
+                    <i class="fa-brands fa-whatsapp"></i> +54 9 261 559-2708
+                </a>
+                <a href="mailto:matias.ia.contacto@gmail.com" class="contact-item">
+                    <i class="fa-solid fa-envelope"></i> matias.ia.contacto@gmail.com
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+    <script src="fe-common.js?v=3"></script>
+    <script src="verificar.js?v=3" defer></script>
+</body>
+</html>

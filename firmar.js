@@ -1,4 +1,4 @@
-// Configuración de Firebase (debe ser idéntica a app.js)
+// FirmaExpress Pro - página pública de firma (firmar.html?id=XXX[&f=N])
 const firebaseConfig = {
     apiKey: "AIzaSyBwwELPPJ4klVTcqTcZzAPfUR-q5A4_ZDk",
     authDomain: "firmaexpress-pro.firebaseapp.com",
@@ -9,192 +9,429 @@ const firebaseConfig = {
     measurementId: "G-3DK87KPXHZ"
 };
 
-// Iniciar Firebase
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
-// Obtener ID de la URL
-const urlParams = new URLSearchParams(window.location.search);
-const docId = urlParams.get('id');
+const params = new URLSearchParams(window.location.search);
+const docId = params.get('id');
+const numFirmante = Math.max(1, parseInt(params.get('f') || '1', 10) || 1);
 
-const loadingMessage = document.getElementById('loadingMessage');
-const documentSection = document.getElementById('documentSection');
-const successSection = document.getElementById('successSection');
-const pdfViewer = document.getElementById('pdfViewer');
-const btnClear = document.getElementById('btnClear');
-const btnDone = document.getElementById('btnDone');
-const btnSubmit = document.getElementById('btnSubmit');
+const $ = (id) => document.getElementById(id);
+const loadingMessage = $('loadingMessage');
+const documentSection = $('documentSection');
+const successSection = $('successSection');
+const btnClear = $('btnClear');
+const btnSubmit = $('btnSubmit');
+const btnUbicacion = $('btnUbicacion');
+const canvas = $('signaturePad');
 
-// Configurar Signature Pad
-const canvas = document.getElementById('signaturePad');
+let docData = null;
+let hashVisto = null;
+let gps = null;
+let gpsEstado = 'no compartida por el firmante';
+let evidenciaPromesa = null;
 
-// Ajustar el canvas al tamaño real del celular
-function resizeCanvas() {
-    const ratio =  Math.max(window.devicePixelRatio || 1, 1);
-    canvas.width = canvas.offsetWidth * ratio;
-    canvas.height = canvas.offsetHeight * ratio;
-    canvas.getContext("2d").scale(ratio, ratio);
-}
-window.onresize = resizeCanvas;
-// Llamamos para ajustar inicialmente
-setTimeout(resizeCanvas, 100);
-
+// ---------------- Signature pad ----------------
 const signaturePad = new SignaturePad(canvas, {
-    penColor: "rgb(0, 0, 150)", // Tinta azul
-    backgroundColor: "rgb(255, 255, 255)"
+    penColor: 'rgb(0, 0, 150)',
+    backgroundColor: 'rgba(0, 0, 0, 0)', // transparente: la firma no tapa el texto del PDF
+    minWidth: 0.8,
+    maxWidth: 2.6
 });
 
-// Configurar PDF.js
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-if (!docId) {
-    loadingMessage.innerHTML = '<i class="fa-solid fa-triangle-exclamation fa-3x" style="color: var(--danger-color);"></i><p style="margin-top:1rem; color:var(--text-primary);">Error: Documento no encontrado. Link inválido.</p>';
-} else {
-    // Buscar y Cargar documento desde la base de datos secreta
-    db.collection('auditorias').doc(docId).get().then((doc) => {
-        if (doc.exists) {
-            const data = doc.data();
-            if (data.estado === 'Firmado') {
-                loadingMessage.style.display = 'none';
-                successSection.style.display = 'block';
-                successSection.innerHTML = '<i class="fa-solid fa-circle-check" style="font-size: 4rem; color: var(--success-color); margin-bottom: 1rem;"></i><h2>Este documento ya fue firmado</h2><p class="subtitle">No es necesario volver a firmarlo.</p>';
-            } else {
-                // Si está pendiente, renderizar en canvas (para móviles)
-                renderizarPDFenMovil(data.pdfBase64);
-            }
-        } else {
-            loadingMessage.innerHTML = '<i class="fa-solid fa-triangle-exclamation fa-3x" style="color: var(--danger-color);"></i><p style="margin-top:1rem; color:var(--text-primary);">Error: Documento no encontrado o fue eliminado.</p>';
-        }
-    }).catch((error) => {
-        loadingMessage.innerHTML = `<i class="fa-solid fa-triangle-exclamation fa-3x" style="color: var(--danger-color);"></i><p style="margin-top:1rem; color:var(--text-primary);">Error de conexión: ${error.message}</p>`;
+function resizeCanvas() {
+    if (!canvas.offsetWidth) return;
+    const datos = signaturePad.isEmpty() ? null : signaturePad.toData();
+    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
+    canvas.width = canvas.offsetWidth * ratio;
+    canvas.height = canvas.offsetHeight * ratio;
+    canvas.getContext('2d').scale(ratio, ratio);
+    signaturePad.clear();
+    if (datos) signaturePad.fromData(datos);
+}
+let anchoPrevio = 0;
+window.addEventListener('resize', () => {
+    // En celulares el teclado dispara resize: solo reajustar si cambió el ancho
+    if (canvas.offsetWidth !== anchoPrevio) {
+        anchoPrevio = canvas.offsetWidth;
+        resizeCanvas();
+    }
+});
+signaturePad.addEventListener('beginStroke', () => {
+    $('padGuia').classList.add('oculto');
+    marcarPaso(3);
+});
+
+// ---------------- Pasos ----------------
+function marcarPaso(n) {
+    document.querySelectorAll('.stepper .paso').forEach((li) => {
+        const p = Number(li.dataset.paso);
+        li.classList.toggle('activo', p === n);
+        li.classList.toggle('hecho', p < n);
     });
 }
 
-// ---- Función Mágica para Celulares y Validación 2 en 1 ----
-async function renderizarPDFenMovil(base64Data) {
+$('btnLeido').addEventListener('click', () => {
+    marcarPaso(2);
+    $('paso2').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    setTimeout(() => $('firmanteNombre').focus({ preventScroll: true }), 350);
+});
+['firmanteNombre', 'firmanteDNI'].forEach((id) => $(id).addEventListener('focus', () => marcarPaso(2)));
+$('firmanteDNI').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/[^\d]/g, '').slice(0, 12);
+});
+
+// ---------------- Mensajes de estado ----------------
+function mostrarError(texto) {
+    loadingMessage.innerHTML = `<i class="fa-solid fa-triangle-exclamation fa-3x" style="color: var(--danger-color);"></i><p>${FE.escapeHtml(texto)}</p>`;
+    loadingMessage.hidden = false;
+    documentSection.hidden = true;
+}
+
+function mostrarFinal(titulo, texto, codigo) {
+    loadingMessage.hidden = true;
+    documentSection.hidden = true;
+    successSection.hidden = false;
+    $('exitoTitulo').textContent = titulo;
+    $('exitoTexto').textContent = texto;
+    const box = $('exitoCodigo');
+    if (codigo) {
+        box.hidden = false;
+        box.innerHTML = `Código de verificación: <strong>${FE.escapeHtml(codigo)}</strong><br>
+            <a href="verificar.html?c=${encodeURIComponent(codigo)}">Verificar el documento</a>`;
+    } else {
+        box.hidden = true;
+    }
+    window.scrollTo(0, 0);
+}
+
+// ---------------- Evidencia (IP, user-agent, país/ciudad, hora servidor) ----------------
+function pedirEvidencia() {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl && ctrl.abort(), 5000);
+    return fetch('/api/evidencia', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .finally(() => clearTimeout(timer));
+}
+
+async function armarEvidencia() {
+    const srv = (await evidenciaPromesa) || null;
+    const ua = (srv && srv.userAgent) || navigator.userAgent || '';
+    let zona = null;
+    try { zona = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { /* nada */ }
+    return {
+        ip: srv && srv.ip ? String(srv.ip).slice(0, 64) : null,
+        ipFuente: srv && srv.ipFuente ? srv.ipFuente : null,
+        userAgent: String(ua).slice(0, 400),
+        dispositivo: FE.dispositivoLegible(ua),
+        pais: srv && srv.pais ? String(srv.pais).slice(0, 8) : null,
+        region: srv && srv.region ? String(srv.region).slice(0, 80) : null,
+        ciudad: srv && srv.ciudad ? String(srv.ciudad).slice(0, 80) : null,
+        horaServidor: srv && srv.horaServidor ? srv.horaServidor : null,
+        horaDispositivo: new Date().toISOString(),
+        zonaHoraria: zona,
+        idioma: (navigator.language || '').slice(0, 20) || null,
+        pantalla: `${screen.width}x${screen.height}`,
+        gps: gps,
+        gpsEstado: gpsEstado,
+        evidenciaServidor: !!srv
+    };
+}
+
+// ---------------- Ubicación opcional ----------------
+btnUbicacion.addEventListener('click', () => {
+    const estado = $('ubicacionEstado');
+    if (!navigator.geolocation) {
+        gpsEstado = 'no disponible';
+        estado.textContent = 'Tu dispositivo no permite compartir ubicación. Podés firmar igual.';
+        return;
+    }
+    btnUbicacion.disabled = true;
+    estado.textContent = 'Pidiendo ubicación...';
+    navigator.geolocation.getCurrentPosition((pos) => {
+        gps = {
+            lat: Math.round(pos.coords.latitude * 1e6) / 1e6,
+            lng: Math.round(pos.coords.longitude * 1e6) / 1e6,
+            precision: Math.round(pos.coords.accuracy || 0)
+        };
+        gpsEstado = 'aceptado';
+        estado.textContent = `Ubicación agregada (precisión aprox. ${gps.precision} m).`;
+        btnUbicacion.innerHTML = '<i class="fa-solid fa-circle-check"></i> Ubicación agregada';
+    }, (err) => {
+        gps = null;
+        gpsEstado = err && err.code === 1 ? 'rechazado por el firmante' : 'no disponible';
+        estado.textContent = 'No se agregó la ubicación. No pasa nada: podés firmar igual.';
+        btnUbicacion.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+});
+
+// ---------------- Carga del documento ----------------
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+async function iniciar() {
+    if (!docId) {
+        mostrarError('Link inválido: falta el identificador del documento.');
+        return;
+    }
+    let snap;
     try {
-        const base64Mudo = base64Data.split(',')[1];
-        const pdfDataString = atob(base64Mudo);
-        const uint8Array = new Uint8Array(pdfDataString.length);
-        for (let i = 0; i < pdfDataString.length; i++) {
-            uint8Array[i] = pdfDataString.charCodeAt(i);
-        }
-        
-        const loadingTask = pdfjsLib.getDocument({data: uint8Array});
-        const pdf = await loadingTask.promise;
-        const container = document.getElementById('pdfViewer');
-        container.innerHTML = '';
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-            const page = await pdf.getPage(pageNum);
-            const viewport = page.getViewport({scale: 1.5}); // Alta calidad sin pesar en movil
-            
-            const canvasObj = document.createElement('canvas');
-            const ctx = canvasObj.getContext('2d');
-            canvasObj.height = viewport.height;
-            canvasObj.width = viewport.width;
-            canvasObj.style.width = '100%';
-            canvasObj.style.maxWidth = viewport.width + 'px';
-            canvasObj.style.marginBottom = '10px';
-            canvasObj.style.boxShadow = 'var(--shadow-md)';
-            
-            container.appendChild(canvasObj);
-            await page.render({canvasContext: ctx, viewport: viewport}).promise;
-
-        }
-        
-        loadingMessage.style.display = 'none';
-        documentSection.style.display = 'block';
-        resizeCanvas();
-
+        snap = await db.collection('auditorias').doc(docId).get();
     } catch (error) {
-        console.error("Error renderizando PDF:", error);
-        loadingMessage.innerHTML = '<i class="fa-solid fa-triangle-exclamation fa-3x" style="color: var(--danger-color);"></i><p style="margin-top:1rem; color:var(--text-primary);">Error al abrir el documento.</p>';
+        if (FE.esPermiso(error)) {
+            mostrarFinal('Este link ya no está disponible', 'El documento ya fue firmado o fue eliminado. Si creés que es un error, pedile un link nuevo a quien te lo envió.');
+        } else {
+            mostrarError('No pudimos conectarnos. Revisá tu internet y volvé a abrir el link.');
+        }
+        return;
+    }
+    if (!snap.exists) {
+        mostrarError('Documento no encontrado o eliminado.');
+        return;
+    }
+    docData = snap.data();
+    const total = Math.max(1, Number(docData.firmantesTotal) || 1);
+    const firmantes = docData.firmantes || {};
+
+    if (docData.estado === 'Firmado') {
+        mostrarFinal('Este documento ya fue firmado', 'No es necesario volver a firmarlo.', docData.codigoVerificacion);
+        return;
+    }
+    if (numFirmante > total) {
+        mostrarError('Este link de firmante no es válido para el documento.');
+        return;
+    }
+    if (firmantes[String(numFirmante)]) {
+        mostrarFinal('Ya registraste tu firma', `Firmaron ${docData.firmadosCount || 1} de ${total}. Cuando firmen todos, el documento queda completo.`);
+        return;
+    }
+
+    // Textos
+    $('tituloDocumento').innerHTML = `<i class="fa-solid fa-file-pdf"></i> ${FE.escapeHtml(docData.nombreArchivo || 'Documento a firmar')}`;
+    if (docData.empresaNombre) $('empresaLinea').textContent = `Enviado por ${docData.empresaNombre}`;
+    if (total > 1) {
+        const etiqueta = Array.isArray(docData.firmantesNombres) ? (docData.firmantesNombres[numFirmante - 1] || '') : '';
+        $('firmanteLinea').textContent = `Firmante ${numFirmante} de ${total}${etiqueta ? ': ' + etiqueta : ''}. Seguí estos 3 pasos.`;
+        if (etiqueta) $('firmanteNombre').value = etiqueta;
+    }
+
+    evidenciaPromesa = pedirEvidencia();
+
+    try {
+        const base64 = await FE.leerPdfBase64(db, 'auditorias', docId, docData);
+        const bytes = FE.base64ABytes(base64);
+        hashVisto = await FE.sha256Hex(bytes);
+        if (docData.hashOriginal && !hashVisto) {
+            mostrarError('Tu navegador no permite comprobar el documento. Abrí el link con Chrome o Safari actualizados.');
+            return;
+        }
+        if (docData.hashOriginal && hashVisto !== docData.hashOriginal) {
+            mostrarError('El documento no coincide con el original guardado. Por seguridad no se puede firmar. Avisale a quien te lo envió.');
+            return;
+        }
+        await renderizarPDF(bytes);
+    } catch (error) {
+        console.error('Error cargando PDF:', error);
+        mostrarError('No pudimos abrir el documento. Probá de nuevo en un rato o pedí un link nuevo.');
     }
 }
 
-// Lógica de botones de firma
+async function renderizarPDF(bytes) {
+    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+    const contenedor = $('pdfViewer');
+    contenedor.innerHTML = '';
+    loadingMessage.hidden = true;
+    documentSection.hidden = false;
+    anchoPrevio = canvas.offsetWidth;
+    resizeCanvas();
+
+    const anchoDisponible = Math.max(280, contenedor.clientWidth - 16);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const escala = Math.min(2.2, (anchoDisponible / base.width) * dpr);
+        const viewport = page.getViewport({ scale: escala });
+        const cv = document.createElement('canvas');
+        cv.width = Math.floor(viewport.width);
+        cv.height = Math.floor(viewport.height);
+        cv.className = 'pdf-pagina';
+        cv.setAttribute('aria-label', `Página ${n} de ${pdf.numPages}`);
+        contenedor.appendChild(cv);
+        await page.render({ canvasContext: cv.getContext('2d'), viewport }).promise;
+    }
+}
+
+// ---------------- Firma ----------------
 btnClear.addEventListener('click', () => {
     signaturePad.clear();
-    
-    // Habilitar campos nuevamente
-    document.getElementById('chkConformidad').disabled = false;
-    document.getElementById('afiliadoNombre').disabled = false;
-    document.getElementById('afiliadoDNI').disabled = false;
-    
-    btnSubmit.style.display = 'none';
-    btnDone.disabled = false;
-    signaturePad.on(); // Volver a habilitar dibujo
+    $('padGuia').classList.remove('oculto');
 });
 
-btnDone.addEventListener('click', () => {
-    const chkConformidad = document.getElementById('chkConformidad');
-    const afiliadoNombre = document.getElementById('afiliadoNombre');
-    const afiliadoDNI = document.getElementById('afiliadoDNI');
+function firmaPngReducida() {
+    // Exporta la firma en 600x300 para que el documento no pese de más
+    const out = document.createElement('canvas');
+    out.width = 600;
+    out.height = 300;
+    const ctx = out.getContext('2d'); // fondo transparente
+    const escala = Math.min(out.width / canvas.width, out.height / canvas.height);
+    const w = canvas.width * escala;
+    const h = canvas.height * escala;
+    ctx.drawImage(canvas, (out.width - w) / 2, (out.height - h) / 2, w, h);
+    return out.toDataURL('image/png');
+}
 
-    if (!chkConformidad.checked) {
-        alert("Debe tildar la casilla de conformidad al principio del recuadro para poder continuar.");
-        return;
+function validar() {
+    const nombre = $('firmanteNombre').value.trim().replace(/\s+/g, ' ');
+    const dni = $('firmanteDNI').value.trim().replace(/\D/g, '');
+    if (nombre.length < 3 || !/\s/.test(nombre)) {
+        FE.toast('Escribí tu nombre y apellido.', 'error');
+        $('firmanteNombre').focus();
+        marcarPaso(2);
+        return null;
     }
-    if (afiliadoNombre.value.trim() === '') {
-        alert("Por favor, ingrese su Nombre y Apellido.");
-        afiliadoNombre.focus();
-        return;
+    if (dni.length < 6 || dni.length > 12) {
+        FE.toast('Revisá tu DNI (solo números).', 'error');
+        $('firmanteDNI').focus();
+        marcarPaso(2);
+        return null;
     }
-    // Lógica para validar que el DNI no esté vacío
-    const valorDniLimpio = afiliadoDNI.value.trim().replace(/\./g, '');
-    if (valorDniLimpio === '') {
-        alert("Por favor, ingrese su DNI.");
-        afiliadoDNI.focus();
-        return;
+    if (!$('chkConformidad').checked) {
+        FE.toast('Tildá la casilla de conformidad para poder firmar.', 'error');
+        $('chkConformidad').focus();
+        marcarPaso(2);
+        return null;
     }
-
     if (signaturePad.isEmpty()) {
-        alert("Por favor, dibuje su firma en el recuadro antes de presionar HECHO.");
-        return;
+        FE.toast('Dibujá tu firma en el recuadro.', 'error');
+        marcarPaso(3);
+        return null;
     }
-    
-    // Bloquear campos para que no los modifiquen despues de darle a hecho
-    chkConformidad.disabled = true;
-    afiliadoNombre.disabled = true;
-    afiliadoDNI.disabled = true;
-    signaturePad.off();
-    
-    btnDone.disabled = true;
-    
-    // Mostrar el botón definitivo de Enviar
-    btnSubmit.style.display = 'block';
-    
-    // Auto-scroll hacia abajo para que el botón de Enviar se vea sí o sí en móviles
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-});
+    return { nombre, dni };
+}
+
+async function guardarFirma(entrada, conVerificacion) {
+    const ref = db.collection('auditorias').doc(docId);
+    let codigoFinal = null;
+    let completo = false;
+    let firmados = 0;
+    let total = 1;
+
+    await db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        if (!snap.exists) throw new Error('NO_EXISTE');
+        const d = snap.data();
+        if (d.estado !== 'Pendiente') throw new Error('YA_FIRMADO');
+        if ((d.firmantes || {})[String(numFirmante)]) throw new Error('YA_FIRMASTE');
+        total = Math.max(1, Number(d.firmantesTotal) || 1);
+        firmados = (Number(d.firmadosCount) || 0) + 1;
+        completo = firmados >= total;
+
+        const upd = {
+            [`firmantes.${numFirmante}`]: { ...entrada, fecha: firebase.firestore.FieldValue.serverTimestamp() },
+            firmadosCount: firmados
+        };
+
+        let verRef = null;
+        let codigo = null;
+        if (completo) {
+            upd.estado = 'Firmado';
+            upd.fechaFirma = firebase.firestore.FieldValue.serverTimestamp();
+            if (conVerificacion) {
+                for (let intento = 0; intento < 4 && !verRef; intento++) {
+                    const candidato = FE.generarCodigo(8);
+                    const r = db.collection('verificaciones').doc(candidato);
+                    const existe = await t.get(r);
+                    if (!existe.exists) {
+                        verRef = r;
+                        codigo = candidato;
+                    }
+                }
+                if (codigo) upd.codigoVerificacion = codigo;
+            }
+        }
+
+        if (verRef) {
+            // Datos públicos NO sensibles (sin DNI completo ni IP)
+            const lista = FE.firmantesDe({ ...d, firmantes: { ...(d.firmantes || {}), [String(numFirmante)]: entrada } })
+                .filter((f) => f.firmado)
+                .map((f) => ({ n: f.n, nombre: FE.enmascararNombre(f.nombre), dni: FE.enmascararDni(f.dni) }));
+            const verData = {
+                auditId: docId,
+                nombreArchivo: d.nombreArchivo || '',
+                empresaNombre: d.empresaNombre || '',
+                firmantes: lista,
+                cantidadFirmantes: total,
+                hashOriginal: d.hashOriginal || null,
+                fechaFirma: firebase.firestore.FieldValue.serverTimestamp(),
+                estado: 'Firmado'
+            };
+            if (!('nombreArchivo' in d)) delete verData.nombreArchivo;
+            if (!('hashOriginal' in d)) delete verData.hashOriginal;
+            t.set(verRef, verData);
+        }
+        t.update(ref, upd);
+        codigoFinal = codigo;
+    });
+
+    return { codigo: codigoFinal, completo, firmados, total };
+}
 
 btnSubmit.addEventListener('click', async () => {
+    const datos = validar();
+    if (!datos) return;
+
+    btnSubmit.disabled = true;
+    btnClear.disabled = true;
+    btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando firma...';
+    signaturePad.off();
+
     try {
-        // Estado de "Enviando..."
-        btnSubmit.disabled = true;
-        btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ENVIANDO...';
-        btnClear.disabled = true;
-        
-        // Guardamos la firma como imagen invisible (Base64)
-        const firmaDataUrl = signaturePad.toDataURL("image/png");
-        
-        // Configuramos los datos a modificar
-        await db.collection('auditorias').doc(docId).update({
-            estado: 'Firmado',
-            firmaBase64: firmaDataUrl,
-            afiliadoNombre: document.getElementById('afiliadoNombre').value.trim(),
-            afiliadoDNI: document.getElementById('afiliadoDNI').value.trim(),
+        const entrada = {
+            nombre: datos.nombre,
+            dni: datos.dni,
+            firmaBase64: firmaPngReducida(),
+            hashVerificado: hashVisto || null,
             conformidad: true,
-            fechaFirma: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        
-        // Mostrar cartel de éxito
-        documentSection.style.display = 'none';
-        successSection.style.display = 'block';
+            evidencia: await armarEvidencia()
+        };
+
+        let resultado;
+        try {
+            resultado = await guardarFirma(entrada, true);
+        } catch (error) {
+            // Si las reglas nuevas todavía no están publicadas, la verificación pública falla:
+            // reintentamos guardando la firma sin el registro público.
+            if (FE.esPermiso(error)) {
+                console.warn('Reintento sin registro de verificación:', error);
+                resultado = await guardarFirma(entrada, false);
+            } else {
+                throw error;
+            }
+        }
+
+        if (resultado.completo) {
+            mostrarFinal('¡Documento firmado!', 'Muchas gracias. Ya podés cerrar esta ventana.', resultado.codigo);
+        } else {
+            mostrarFinal('¡Tu firma quedó registrada!', `Firmaron ${resultado.firmados} de ${resultado.total}. Cuando firmen todos, el documento queda completo.`);
+        }
     } catch (error) {
-        console.error("Error al guardar la firma:", error);
-        alert("Hubo un error al enviar la firma. Por favor verifique su conexión a internet e intente de nuevo.");
+        console.error('Error al guardar la firma:', error);
+        const msg = String(error && error.message);
+        if (msg.includes('YA_FIRMADO')) {
+            mostrarFinal('Este documento ya fue firmado', 'No es necesario volver a firmarlo.');
+            return;
+        }
+        if (msg.includes('YA_FIRMASTE')) {
+            mostrarFinal('Ya registraste tu firma', 'No hace falta firmar de nuevo.');
+            return;
+        }
+        FE.toast('No se pudo enviar la firma. Revisá tu conexión e intentá de nuevo.', 'error', 5000);
         btnSubmit.disabled = false;
-        btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> ENVIAR DOCUMENTO FIRMADO';
         btnClear.disabled = false;
+        btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Firmar y enviar';
+        signaturePad.on();
     }
 });
+
+iniciar();

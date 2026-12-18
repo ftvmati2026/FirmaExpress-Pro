@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Control - FirmaExpress Pro</title>
     <meta name="darkreader-lock">
-    <link rel="stylesheet" href="styles.css?v=restore-a0d7c73">
+    <link rel="stylesheet" href="styles.css?v=v3-blindaje">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -72,13 +72,13 @@
 
         <section class="card upload-section">
             <h2><i class="fa-solid fa-cloud-arrow-up"></i> Enviar Documento a Firmar</h2>
-            <p class="subtitle">Subí el PDF original y elegí el modo de firma.</p>
+            <p class="subtitle">Subí el PDF original (hasta 10 MB) y elegí el modo de firma. Guardamos su huella digital (hash SHA-256) para probar que nadie lo cambió.</p>
             <form id="uploadForm" class="upload-form">
                 <div class="form-group file-upload-wrapper">
                     <input type="file" id="pdfFile" accept="application/pdf" class="file-input" required>
                     <div class="file-upload-design">
                         <i class="fa-regular fa-file-pdf"></i>
-                        <span id="fileNameDisplay">Seleccionar PDF</span>
+                        <span id="fileNameDisplay">Seleccionar PDF (hasta 10 MB)</span>
                     </div>
                 </div>
                 <div class="radio-group" style="background: var(--bg-color); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin: 20px 0;">
@@ -105,6 +105,10 @@
                             <option value="abajo_derecha">Abajo Derecha</option>
                         </select>
                     </div>
+                </div>
+                <div class="progreso" id="progresoSubida" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Avance de la subida" hidden>
+                    <div class="progreso-barra"><div class="progreso-relleno" id="progresoRelleno"></div></div>
+                    <span class="progreso-texto" id="progresoTexto">Preparando...</span>
                 </div>
                 <button type="submit" class="btn btn-primary" id="btnUpload" disabled>
                     <i class="fa-solid fa-link"></i> Generar Link para Cliente
@@ -168,10 +172,13 @@
             <div class="ecosistema">
                 <span class="eco-firma"><i class="fa-solid fa-file-signature"></i> FirmaExpress Pro</span>
                 <span class="eco-texto">Es un sistema del ecosistema</span>
-                <img src="img/logo-matias-ia.png" alt="MatIAS Soluciones Inteligentes" class="eco-logo">
+                <span class="eco-marca">
+                    <img src="img/logo-matias-ia.png" alt="MatIAs Soluciones Inteligentes" class="eco-logo">
+                    <strong>Soluciones Inteligentes</strong>
+                </span>
             </div>
             <div class="contact-info">
-                <a href="https://wa.me/5492615592708" target="_blank" class="contact-item">
+                <a href="https://wa.me/5492615592708" target="_blank" rel="noopener" class="contact-item">
                     <i class="fa-brands fa-whatsapp"></i> +54 9 261 559-2708
                 </a>
                 <a href="mailto:matias.ia.contacto@gmail.com" class="contact-item">
@@ -184,7 +191,10 @@
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
-    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
-    <script src="app.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="fe-common.js?v=3"></script>
+    <script src="fe-pdf.js?v=3"></script>
+    <script src="app.js?v=3" defer></script>
 </body>
 </html>

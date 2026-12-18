@@ -2,14 +2,15 @@
 <html lang="es" data-theme="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Firmar Documento</title>
-    <meta name="darkreader-lock"> <!-- Evita interferencia de extensiones -->
-    <link rel="stylesheet" href="styles.css?v=restore-a0d7c73">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Firmar Documento - FirmaExpress Pro</title>
+    <meta name="darkreader-lock">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="stylesheet" href="styles.css?v=v3-blindaje">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body data-theme="light" style="background-color: #ffffff !important;">
+<body data-theme="light" class="pagina-firma">
     <header>
         <div class="header-content" style="justify-content: center;">
             <div class="logo">
@@ -19,63 +20,79 @@
         </div>
     </header>
 
-    <main class="container" style="max-width: 800px;">
-        <div id="loadingMessage" style="text-align: center; padding: 2rem;">
-            <i class="fa-solid fa-spinner fa-spin fa-3x" style="color: var(--primary-color);"></i>
-            <p style="margin-top: 1rem; color: var(--text-secondary);">Cargando documento...</p>
+    <main class="container firma-main">
+        <div id="loadingMessage" class="estado-carga">
+            <i class="fa-solid fa-spinner fa-spin fa-3x"></i>
+            <p>Cargando documento...</p>
         </div>
 
-        <section class="card" id="documentSection" style="display: none;">
-            <h2><i class="fa-solid fa-file-pdf"></i> Documento a Firmar</h2>
-            <p class="subtitle">Por favor, lea el documento y firme al pie usando su dedo o mouse.</p>
-            
-            <div id="pdfContainer" style="border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; margin-bottom: 2rem; height: 60vh;">
-                <!-- El PDF se renderizará en canvas aquí adentro para compatibilidad móvil -->
-                <div id="pdfViewer" style="width: 100%; height: 100%; overflow-y: auto; background-color: #e2e8f0; padding: 1rem; text-align: center;"></div>
+        <div id="documentSection" hidden>
+            <div class="firma-intro card">
+                <p class="firma-empresa" id="empresaLinea"></p>
+                <h2 id="tituloDocumento"><i class="fa-solid fa-file-pdf"></i> Documento a firmar</h2>
+                <p class="subtitle" id="firmanteLinea">Seguí estos 3 pasos. Te lleva menos de un minuto.</p>
+                <ol class="stepper" aria-label="Pasos para firmar">
+                    <li class="paso activo" data-paso="1"><span>1</span> Leer</li>
+                    <li class="paso" data-paso="2"><span>2</span> Tus datos</li>
+                    <li class="paso" data-paso="3"><span>3</span> Firmar</li>
+                </ol>
             </div>
 
-            <h3 style="margin-bottom: 1rem; text-align: left;"><i class="fa-solid fa-pen-to-square"></i> Complete sus datos y firme:</h3>
-            
-            <div style="margin-bottom: 1.5rem; text-align: left; background-color: rgba(59, 130, 246, 0.05); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color);">
-                <label style="display:flex; align-items:flex-start; gap: 0.75rem; cursor:pointer;">
-                    <input type="checkbox" id="chkConformidad" style="width: 20px; height: 20px; flex-shrink: 0; margin-top: 0.1rem;">
-                    <span style="font-size: 0.95rem; line-height: 1.4;">Estoy consciente de haber leído y comprendido lo que estoy firmando con total conformidad. Asimismo, manifiesto mi acuerdo con su contenido y acepto su validación mediante mi firma electrónica.</span>
+            <section class="card paso-card" id="paso1">
+                <h3 class="paso-titulo"><span class="paso-num">1</span> Leé el documento</h3>
+                <div id="pdfContainer" class="pdf-container">
+                    <div id="pdfViewer" class="pdf-viewer"></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-grande" id="btnLeido">
+                    <i class="fa-solid fa-check"></i> Ya lo leí, continuar
+                </button>
+            </section>
+
+            <section class="card paso-card" id="paso2">
+                <h3 class="paso-titulo"><span class="paso-num">2</span> Completá tus datos</h3>
+                <div class="campo">
+                    <label for="firmanteNombre">Nombre y apellido</label>
+                    <input type="text" id="firmanteNombre" autocomplete="name" placeholder="Ej: Juan Pérez" maxlength="120">
+                </div>
+                <div class="campo">
+                    <label for="firmanteDNI">DNI</label>
+                    <input type="text" id="firmanteDNI" inputmode="numeric" autocomplete="off" placeholder="Ej: 30123456" maxlength="20">
+                </div>
+                <label class="conformidad">
+                    <input type="checkbox" id="chkConformidad">
+                    <span>Leí y comprendí el documento, estoy de acuerdo con su contenido y acepto firmarlo de forma electrónica.</span>
                 </label>
-            </div>
+            </section>
 
-            <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; text-align: left;">
-                <div>
-                    <label for="afiliadoNombre" style="font-weight: 500; font-size: 0.9rem;">Nombre y Apellido</label>
-                    <input type="text" id="afiliadoNombre" placeholder="Ej: Juan Pérez" style="width: 100%; padding: 0.8rem; border-radius: 8px; border: 1px solid var(--border-color); font-family: inherit; font-size: 1rem; margin-top: 0.25rem;">
+            <section class="card paso-card" id="paso3">
+                <h3 class="paso-titulo"><span class="paso-num">3</span> Firmá con el dedo o el mouse</h3>
+                <div class="pad-wrap">
+                    <canvas id="signaturePad"></canvas>
+                    <span class="pad-guia" id="padGuia">Firmá acá</span>
                 </div>
-                <div>
-                    <label for="afiliadoDNI" style="font-weight: 500; font-size: 0.9rem;">DNI</label>
-                    <input type="number" id="afiliadoDNI" placeholder="Ej: 12345678" style="width: 100%; padding: 0.8rem; border-radius: 8px; border: 1px solid var(--border-color); font-family: inherit; font-size: 1rem; margin-top: 0.25rem;">
+                <div class="fila-botones">
+                    <button type="button" class="btn btn-secundario" id="btnClear">
+                        <i class="fa-solid fa-eraser"></i> Borrar firma
+                    </button>
+                    <button type="button" class="btn btn-secundario" id="btnUbicacion">
+                        <i class="fa-solid fa-location-dot"></i> Agregar mi ubicación (opcional)
+                    </button>
                 </div>
-            </div>
-
-            <div style="border: 2px dashed var(--border-color); border-radius: 8px; background-color: #fff; margin-bottom: 1rem; touch-action: none;">
-                <canvas id="signaturePad" width="300" height="200" style="width: 100%; height: 200px; cursor: crosshair;"></canvas>
-            </div>
-            
-            <div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
-                <button type="button" class="btn" id="btnClear" style="background-color: #f1f5f9; color: var(--text-primary); border: 1px solid var(--border-color);">
-                    <i class="fa-solid fa-eraser"></i> Limpiar Firma
+                <p class="nota-chica" id="ubicacionEstado">La ubicación es opcional. Si no la compartís, podés firmar igual.</p>
+                <button type="button" class="btn btn-primary btn-grande btn-exito" id="btnSubmit">
+                    <i class="fa-solid fa-paper-plane"></i> Firmar y enviar
                 </button>
-                <button type="button" class="btn btn-primary" id="btnDone">
-                    <i class="fa-solid fa-check"></i> HECHO
-                </button>
-            </div>
+                <p class="nota-chica">Al firmar se registran tu nombre, DNI, fecha y hora, IP, dispositivo y una huella (hash) del documento, como respaldo de la firma.</p>
+            </section>
+        </div>
 
-            <button type="button" class="btn btn-primary" id="btnSubmit" style="width: 100%; display: none; background-color: var(--success-color);">
-                <i class="fa-solid fa-paper-plane"></i> ENVIAR DOCUMENTO FIRMADO
-            </button>
-        </section>
-        
-        <section class="card" id="successSection" style="display: none; text-align: center; padding: 3rem 1rem;">
-            <i class="fa-solid fa-circle-check" style="font-size: 4rem; color: var(--success-color); margin-bottom: 1rem;"></i>
-            <h2>¡Documento Firmado con Éxito!</h2>
-            <p class="subtitle">Muchas gracias. Ya puede cerrar esta ventana.</p>
+        <section class="card" id="successSection" hidden>
+            <div class="exito">
+                <i class="fa-solid fa-circle-check"></i>
+                <h2 id="exitoTitulo">¡Documento firmado!</h2>
+                <p class="subtitle" id="exitoTexto">Muchas gracias. Ya podés cerrar esta ventana.</p>
+                <div id="exitoCodigo" class="codigo-box" hidden></div>
+            </div>
         </section>
     </main>
 
@@ -84,10 +101,13 @@
             <div class="ecosistema">
                 <span class="eco-firma"><i class="fa-solid fa-file-signature"></i> FirmaExpress Pro</span>
                 <span class="eco-texto">Es un sistema del ecosistema</span>
-                <img src="img/logo-matias-ia.png" alt="MatIAS Soluciones Inteligentes" class="eco-logo">
+                <span class="eco-marca">
+                    <img src="img/logo-matias-ia.png" alt="MatIAs Soluciones Inteligentes" class="eco-logo">
+                    <strong>Soluciones Inteligentes</strong>
+                </span>
             </div>
             <div class="contact-info">
-                <a href="https://wa.me/5492615592708" target="_blank" class="contact-item">
+                <a href="https://wa.me/5492615592708" target="_blank" rel="noopener" class="contact-item">
                     <i class="fa-brands fa-whatsapp"></i> +54 9 261 559-2708
                 </a>
                 <a href="mailto:matias.ia.contacto@gmail.com" class="contact-item">
@@ -97,16 +117,11 @@
         </div>
     </footer>
 
-    <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
-    
-    <!-- Signature Pad SDK -->
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
-    
-    <!-- PDF.js para renderizar PDF en móviles sin que salte el cartel de descargar -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-
-    <script src="firmar.js" defer></script>
+    <script src="fe-common.js?v=3"></script>
+    <script src="firmar.js?v=3" defer></script>
 </body>
 </html>
