@@ -28,13 +28,13 @@ const canvas = $('signaturePad');
 let docData = null;
 let hashVisto = null;
 let gps = null;
-let gpsEstado = 'no solicitado';
+let gpsEstado = 'no compartida por el firmante';
 let evidenciaPromesa = null;
 
 // ---------------- Signature pad ----------------
 const signaturePad = new SignaturePad(canvas, {
     penColor: 'rgb(0, 0, 150)',
-    backgroundColor: 'rgb(255, 255, 255)',
+    backgroundColor: 'rgba(0, 0, 0, 0)', // transparente: la firma no tapa el texto del PDF
     minWidth: 0.8,
     maxWidth: 2.6
 });
@@ -273,9 +273,7 @@ function firmaPngReducida() {
     const out = document.createElement('canvas');
     out.width = 600;
     out.height = 300;
-    const ctx = out.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, out.width, out.height);
+    const ctx = out.getContext('2d'); // fondo transparente
     const escala = Math.min(out.width / canvas.width, out.height / canvas.height);
     const w = canvas.width * escala;
     const h = canvas.height * escala;

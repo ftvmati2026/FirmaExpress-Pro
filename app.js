@@ -473,6 +473,13 @@ async function subirDocumento(file, modoFirma, posicionFirma) {
     const hashOriginal = await FE.sha256Hex(bytes);
     if (!hashOriginal) throw new Error('SIN_CRYPTO');
 
+    if (!empresaActual && currentTenantId) {
+        try {
+            const snapEmpresa = await db.collection('empresas').doc(currentTenantId).get();
+            if (snapEmpresa.exists) empresaActual = snapEmpresa.data();
+        } catch (e) { /* sigue sin nombre de empresa */ }
+    }
+
     const base64 = FE.bytesABase64(bytes);
     const partes = FE.partir(base64);
     const ref = db.collection('auditorias').doc();
