@@ -72,8 +72,10 @@ async function verificar(codigoCrudo) {
         if (registro.hashOriginal) $('seccionHash').hidden = false;
         if (history.replaceState) history.replaceState(null, '', `?c=${codigo}`);
     } catch (error) {
-        console.error(error);
-        mostrarEstado(false, 'No pudimos consultar ahora. Revisá tu conexión e intentá de nuevo.');
+        console.warn(error);
+        mostrarEstado(false, FE.esPermiso(error)
+            ? 'La verificación pública todavía no está habilitada. Probá más tarde.'
+            : 'No pudimos consultar ahora. Revisá tu conexión e intentá de nuevo.');
         $('datos').innerHTML = '';
     } finally {
         btn.disabled = false;

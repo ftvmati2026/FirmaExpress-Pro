@@ -179,7 +179,7 @@ async function iniciar() {
         snap = await db.collection('auditorias').doc(docId).get();
     } catch (error) {
         if (FE.esPermiso(error)) {
-            mostrarFinal('Este documento ya fue firmado', 'El link ya no está disponible para firmar. Si creés que es un error, pedile un link nuevo a quien te lo envió.');
+            mostrarFinal('Este link ya no está disponible', 'El documento ya fue firmado o fue eliminado. Si creés que es un error, pedile un link nuevo a quien te lo envió.');
         } else {
             mostrarError('No pudimos conectarnos. Revisá tu internet y volvé a abrir el link.');
         }
