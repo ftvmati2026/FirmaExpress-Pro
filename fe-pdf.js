@@ -68,30 +68,49 @@
         return { x: Math.max(20, x), y: Math.max(60, y) };
     }
 
+    // Lado a lado en la posición elegida; si no entran con un ancho legible (>= 110 pt), se apilan en filas.
+    const ANCHO_MIN_FIRMA = 110;
+    const ANCHO_MAX_FIRMA = 160;
+    const GAP_FIRMAS = 12;
+    const ALTO_TEXTO_FIRMA = 34;
+
+    function distribucionFirmas(n, anchoPagina) {
+        const disponible = anchoPagina - 80;
+        const porFila = Math.max(1, Math.floor((disponible + GAP_FIRMAS) / (ANCHO_MIN_FIRMA + GAP_FIRMAS)));
+        const filas = Math.ceil(n / porFila);
+        const columnas = Math.ceil(n / filas); // filas parejas (ej. 5 -> 3 + 2)
+        const ancho = Math.min(ANCHO_MAX_FIRMA, (disponible - GAP_FIRMAS * (columnas - 1)) / columnas);
+        return { filas, columnas, ancho, alto: ancho / 2 };
+    }
+
     function dibujarFirmas(page, firmados, imagenes, fuentes, posicion) {
         const n = firmados.length;
         if (!n) return;
         const { width } = page.getSize();
-        const gap = 12;
-        const disponible = width - 80 - gap * (n - 1);
-        const ancho = Math.min(160, disponible / n);
-        const alto = ancho / 2;
-        const anchoTotal = ancho * n + gap * (n - 1);
-        const { x, y } = coordenadasBloque(page, posicion, anchoTotal, alto);
-        const tamNombre = n > 2 ? 7 : 9;
-        const tamDato = n > 2 ? 6.5 : 8;
+        const { filas, columnas, ancho, alto } = distribucionFirmas(n, width);
+        const altoFila = alto + ALTO_TEXTO_FIRMA;
+        const anchoTotal = ancho * columnas + GAP_FIRMAS * (columnas - 1);
+        const altoTotal = altoFila * filas - ALTO_TEXTO_FIRMA;
+        const { x, y } = coordenadasBloque(page, posicion, anchoTotal, altoTotal);
+        const tamNombre = ancho < 130 ? 7.5 : 9;
+        const tamDato = ancho < 130 ? 6.5 : 8;
+        const cortar = (s, font, size) => {
+            let t = txt(s);
+            while (t.length > 1 && font.widthOfTextAtSize(t, size) > ancho) t = t.slice(0, -1);
+            return t;
+        };
 
         firmados.forEach((f, i) => {
-            const fx = x + i * (ancho + gap);
+            const fila = Math.floor(i / columnas);
+            const col = i % columnas;
+            const enEstaFila = Math.min(columnas, n - fila * columnas);
+            // la última fila incompleta se centra bajo las de arriba
+            const corrimiento = (columnas - enEstaFila) * (ancho + GAP_FIRMAS) / 2;
+            const fx = x + corrimiento + col * (ancho + GAP_FIRMAS);
+            const fy = y + (filas - 1 - fila) * altoFila;
             const img = imagenes[f.n];
-            if (img) page.drawImage(img, { x: fx, y, width: ancho, height: alto });
-            const ty = Math.max(30, y - 12);
-            const maxW = ancho;
-            const cortar = (s, font, size) => {
-                let t = txt(s);
-                while (t.length > 1 && font.widthOfTextAtSize(t, size) > maxW) t = t.slice(0, -1);
-                return t;
-            };
+            if (img) page.drawImage(img, { x: fx, y: fy, width: ancho, height: alto });
+            const ty = Math.max(30, fy - 12);
             page.drawText(cortar(f.nombre || 'Firmante', fuentes.bold, tamNombre), { x: fx, y: ty, size: tamNombre, font: fuentes.bold });
             page.drawText(cortar(`DNI: ${f.dni || '---'}`, fuentes.normal, tamDato), { x: fx, y: ty - 10, size: tamDato, font: fuentes.normal });
             const fecha = FE.toDate(f.fecha);
@@ -339,5 +358,5 @@
         return pdfDoc.save();
     };
 
-    global.FE_PDF = { txt, envolver };
+    global.FE_PDF = { txt, envolver, distribucionFirmas };
 })(window);
