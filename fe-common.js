@@ -62,6 +62,53 @@
         return t;
     };
 
+    // ---------------- Confirmación (reemplaza confirm()) ----------------
+    // FE.confirmar({titulo, texto, si, no, peligro}) -> Promise<boolean>
+    FE.confirmar = function (opciones) {
+        const o = Object.assign({ titulo: '¿Confirmás?', texto: '', si: 'Sí', no: 'Cancelar', peligro: false }, opciones || {});
+        return new Promise((resolve) => {
+            const fondo = document.createElement('div');
+            fondo.className = 'fe-dialogo-fondo';
+            fondo.setAttribute('role', 'dialog');
+            fondo.setAttribute('aria-modal', 'true');
+            const caja = document.createElement('div');
+            caja.className = 'fe-dialogo';
+            const h = document.createElement('h3');
+            h.textContent = o.titulo;
+            const p = document.createElement('p');
+            p.textContent = o.texto;
+            const botones = document.createElement('div');
+            botones.className = 'fe-dialogo-botones';
+            const bNo = document.createElement('button');
+            bNo.type = 'button';
+            bNo.className = 'btn btn-secundario';
+            bNo.textContent = o.no;
+            const bSi = document.createElement('button');
+            bSi.type = 'button';
+            bSi.className = 'btn ' + (o.peligro ? 'btn-peligro' : 'btn-primary');
+            bSi.textContent = o.si;
+            botones.append(bNo, bSi);
+            caja.append(h);
+            if (o.texto) caja.append(p);
+            caja.append(botones);
+            fondo.appendChild(caja);
+            document.body.appendChild(fondo);
+            requestAnimationFrame(() => fondo.classList.add('visible'));
+            const cerrar = (valor) => {
+                document.removeEventListener('keydown', teclas);
+                fondo.classList.remove('visible');
+                setTimeout(() => fondo.remove(), 200);
+                resolve(valor);
+            };
+            const teclas = (e) => { if (e.key === 'Escape') cerrar(false); };
+            document.addEventListener('keydown', teclas);
+            bNo.addEventListener('click', () => cerrar(false));
+            bSi.addEventListener('click', () => cerrar(true));
+            fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(false); });
+            bSi.focus();
+        });
+    };
+
     // ---------------- Bytes / base64 / hash ----------------
     FE.base64SinPrefijo = function (dataUrlOBase64) {
         const s = String(dataUrlOBase64 || '');

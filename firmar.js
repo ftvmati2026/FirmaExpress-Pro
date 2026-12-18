@@ -221,7 +221,11 @@ async function iniciar() {
         const base64 = await FE.leerPdfBase64(db, 'auditorias', docId, docData);
         const bytes = FE.base64ABytes(base64);
         hashVisto = await FE.sha256Hex(bytes);
-        if (docData.hashOriginal && hashVisto && hashVisto !== docData.hashOriginal) {
+        if (docData.hashOriginal && !hashVisto) {
+            mostrarError('Tu navegador no permite comprobar el documento. Abrí el link con Chrome o Safari actualizados.');
+            return;
+        }
+        if (docData.hashOriginal && hashVisto !== docData.hashOriginal) {
             mostrarError('El documento no coincide con el original guardado. Por seguridad no se puede firmar. Avisale a quien te lo envió.');
             return;
         }

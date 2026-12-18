@@ -1,5 +1,2 @@
 tests/
-docs/campana-publicitaria/
-scripts/
 firebase.json
-*.rules
