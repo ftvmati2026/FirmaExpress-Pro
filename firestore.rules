@@ -1,13 +1,20 @@
 rules_version = '2';
 
-// FirmaExpress Pro - Reglas de Firestore (plan Spark, sin Storage ni Functions)
+// FirmaExpress Pro - Reglas de Firestore (plan Spark: sin Storage ni Cloud Functions)
+//
 // Colecciones:
-//   empresas/{uid}                       datos de cada empresa (tenant)
-//   auditorias/{id}                      documento a firmar (estado Pendiente/Firmado)
-//   auditorias/{id}/partes/{n}           PDF partido en trozos base64 (~700 KB c/u)
-//   plantillas/{id}                      PDF guardado como plantilla por la empresa
-//   plantillas/{id}/partes/{n}           trozos de la plantilla
-//   verificaciones/{codigo}              datos públicos NO sensibles para verificar.html
+//   empresas/{uid}                    datos de cada empresa (tenant). Solo la ve ella y el super admin.
+//   auditorias/{id}                   documento a firmar (estado 'Pendiente' -> 'Firmado').
+//   auditorias/{id}/partes/{n}        PDF partido en trozos base64 (~700 KB c/u, n = 0..23).
+//   plantillas/{id}(/partes/{n})      reservado para plantillas por empresa (misma lógica de partes).
+//   verificaciones/{codigo}           datos públicos NO sensibles para verificar.html.
+//
+// Modelo de firmantes (preparado para varios):
+//   firmantesTotal: int 1..5 (si falta = 1)      firmadosCount: int (si falta = 0)
+//   firmantes: { '1': {nombre, dni, firmaBase64, fecha, hashVerificado, conformidad, evidencia}, '2': {...} }
+//   Link de cada firmante: firmar.html?id=X&f=N. Cada uno solo AGREGA su entrada;
+//   el último pasa el documento a 'Firmado' y crea verificaciones/{codigo} en el mismo batch.
+//   Documentos viejos (firma en campos sueltos afiliadoNombre/firmaBase64) se siguen leyendo igual.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,8 +36,24 @@ service cloud.firestore {
       return /databases/$(database)/documents/plantillas/$(id);
     }
 
+    function verificacionPath(codigo) {
+      return /databases/$(database)/documents/verificaciones/$(codigo);
+    }
+
     function esStr(v, minLen, maxLen) {
       return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+
+    function parteValida(parteId, total) {
+      let d = request.resource.data;
+      return parteId.matches('^[0-9]{1,2}$')
+        && d.keys().hasOnly(['n', 'data'])
+        && d.n is int
+        && d.n == int(parteId)
+        && d.n < total
+        && d.data is string
+        && d.data.size() >= 1
+        && d.data.size() <= 750000;
     }
 
     // ---------- Empresas ----------
@@ -49,8 +72,9 @@ service cloud.firestore {
         return isSignedIn()
           && d.tenantId == request.auth.uid
           && d.estado == 'Pendiente'
-          && !('codigoVerificacion' in d)
-          && !('fechaFirma' in d)
+          && !d.keys().hasAny(['codigoVerificacion', 'fechaFirma', 'afiliadoNombre', 'afiliadoDNI',
+                               'hashVerificado', 'evidencia', 'conformidad'])
+          && d.get('firmaBase64', null) == null
           && d.get('firmadosCount', 0) == 0
           && d.get('firmantes', {}) is map
           && d.get('firmantes', {}).size() == 0
@@ -59,36 +83,35 @@ service cloud.firestore {
           && d.get('firmantesTotal', 1) <= 5
           && d.get('partesTotal', 0) is int
           && d.get('partesTotal', 0) >= 0
-          && d.get('partesTotal', 0) <= 20
+          && d.get('partesTotal', 0) <= 24
+          && (d.get('partesTotal', 0) > 0 || d.get('pdfBase64', null) is string)
           && (!('pdfBase64' in d) || d.pdfBase64 is string)
-          && (!('hashOriginal' in d) || esStr(d.hashOriginal, 64, 64))
-          && (!('nombreArchivo' in d) || esStr(d.nombreArchivo, 0, 300));
+          && (!('hashOriginal' in d) || d.hashOriginal == null || esStr(d.hashOriginal, 64, 64))
+          && (!('nombreArchivo' in d) || esStr(d.nombreArchivo, 0, 300))
+          && (!('empresaNombre' in d) || esStr(d.empresaNombre, 0, 200))
+          && (!('firmantesNombres' in d) || (d.firmantesNombres is list && d.firmantesNombres.size() <= 5));
       }
 
       // Validación de la entrada de UN firmante dentro del map firmantes.
       function firmanteValido(f) {
         return f is map
           && f.keys().hasOnly(['nombre', 'dni', 'firmaBase64', 'fecha', 'hashVerificado',
-                               'conformidad', 'evidencia', 'etiqueta'])
+                               'conformidad', 'evidencia'])
+          && f.keys().hasAll(['nombre', 'dni', 'firmaBase64', 'fecha', 'conformidad'])
           && esStr(f.nombre, 2, 120)
           && esStr(f.dni, 5, 20)
           && esStr(f.firmaBase64, 50, 300000)
+          && f.firmaBase64.matches('^data:image/png;base64,.*')
           && f.conformidad == true
           && f.fecha == request.time
           && (!('hashVerificado' in f) || f.hashVerificado == null || esStr(f.hashVerificado, 64, 64))
-          && (!('evidencia' in f) || (f.evidencia is map && f.evidencia.size() <= 25))
-          && (!('etiqueta' in f) || esStr(f.etiqueta, 0, 120));
+          && (!('evidencia' in f) || (f.evidencia is map && f.evidencia.size() <= 25));
       }
 
       // Si el documento tiene hash original, el firmante tiene que haber visto ESE PDF.
       function hashCoincide(f, antes) {
-        return !('hashOriginal' in antes) || antes.hashOriginal == null
+        return antes.get('hashOriginal', null) == null
           || f.get('hashVerificado', null) == antes.hashOriginal;
-      }
-
-      function entradaOk(after, antes, added, k) {
-        return !(k in added)
-          || (firmanteValido(after.firmantes[k]) && hashCoincide(after.firmantes[k], antes));
       }
 
       // Firma pública (con el link): solo agrega SU entrada en firmantes,
@@ -98,29 +121,30 @@ service cloud.firestore {
         let after = request.resource.data;
         let total = antes.get('firmantesTotal', 1);
         let prevCount = antes.get('firmadosCount', 0);
-        let fDiff = after.get('firmantes', {}).diff(antes.get('firmantes', {}));
-        let added = fDiff.addedKeys();
+        let fAntes = antes.get('firmantes', {});
+        let fDespues = after.get('firmantes', {});
+        let fDiff = fDespues.diff(fAntes);
+        let nuevas = fDespues.keys().removeAll(fAntes.keys());
         let nuevos = prevCount + 1;
         return antes.estado == 'Pendiente'
           && after.diff(antes).affectedKeys().hasOnly(['firmantes', 'firmadosCount', 'estado',
                                                        'fechaFirma', 'codigoVerificacion'])
-          && after.firmantes is map
-          && added.size() == 1
+          && fDespues is map
+          && fDiff.addedKeys().size() == 1
           && fDiff.changedKeys().size() == 0
           && fDiff.removedKeys().size() == 0
-          && added.hasOnly(['1', '2', '3', '4', '5'][0:total])
+          && nuevas.size() == 1
+          && nuevas.hasOnly(['1', '2', '3', '4', '5'][0:total])
           && after.firmadosCount == nuevos
-          && entradaOk(after, antes, added, '1')
-          && entradaOk(after, antes, added, '2')
-          && entradaOk(after, antes, added, '3')
-          && entradaOk(after, antes, added, '4')
-          && entradaOk(after, antes, added, '5')
+          && firmanteValido(fDespues[nuevas[0]])
+          && hashCoincide(fDespues[nuevas[0]], antes)
           && (
                (nuevos == total
                  && after.estado == 'Firmado'
                  && after.fechaFirma == request.time
                  && after.codigoVerificacion is string
-                 && after.codigoVerificacion.matches('^[A-Z0-9]{8}$'))
+                 && after.codigoVerificacion.matches('^[A-Z0-9]{8}$')
+                 && existsAfter(verificacionPath(after.codigoVerificacion)))
                ||
                (nuevos < total
                  && after.estado == 'Pendiente'
@@ -147,7 +171,7 @@ service cloud.firestore {
       allow update: if edicionEmpresaValida();
       allow delete: if isSignedIn() && resource.data.tenantId == request.auth.uid;
 
-      // Firmante con el link
+      // Firmante con el link (sin login)
       allow get: if resource.data.estado == 'Pendiente';
       allow update: if firmaValida();
 
@@ -156,6 +180,10 @@ service cloud.firestore {
         function padre() {
           return get(auditoriaPath(auditId)).data;
         }
+        // getAfter: permite subir partes en el mismo batch que el alta (o después).
+        function padreDespues() {
+          return getAfter(auditoriaPath(auditId)).data;
+        }
         function esDuenio() {
           return isSignedIn() && exists(auditoriaPath(auditId))
             && padre().tenantId == request.auth.uid;
@@ -163,19 +191,19 @@ service cloud.firestore {
 
         allow read, write: if isSuperAdmin();
         // Lectura pública solo mientras el documento está Pendiente
-        allow read: if exists(auditoriaPath(auditId)) && padre().estado == 'Pendiente';
+        allow get: if exists(auditoriaPath(auditId)) && padre().estado == 'Pendiente';
         allow read, delete: if esDuenio();
-        allow create: if esDuenio()
-          && padre().estado == 'Pendiente'
-          && padre().get('firmadosCount', 0) == 0
-          && request.resource.data.keys().hasOnly(['n', 'data'])
-          && request.resource.data.n is int
-          && request.resource.data.data is string
-          && request.resource.data.data.size() <= 750000;
+        // Solo se crean (nunca se modifican) y solo antes de la primera firma.
+        allow create: if isSignedIn()
+          && existsAfter(auditoriaPath(auditId))
+          && padreDespues().tenantId == request.auth.uid
+          && padreDespues().estado == 'Pendiente'
+          && padreDespues().get('firmadosCount', 0) == 0
+          && parteValida(parteId, padreDespues().get('partesTotal', 0));
       }
     }
 
-    // ---------- Plantillas (por empresa) ----------
+    // ---------- Plantillas (por empresa, reservado para la próxima fase) ----------
     match /plantillas/{plantillaId} {
       allow read, write: if isSuperAdmin();
       allow create: if isSignedIn()
@@ -183,7 +211,7 @@ service cloud.firestore {
         && esStr(request.resource.data.nombre, 1, 300)
         && request.resource.data.partesTotal is int
         && request.resource.data.partesTotal >= 1
-        && request.resource.data.partesTotal <= 20;
+        && request.resource.data.partesTotal <= 24;
       allow read, delete: if isSignedIn() && resource.data.tenantId == request.auth.uid;
       allow update: if isSignedIn()
         && resource.data.tenantId == request.auth.uid
@@ -196,16 +224,16 @@ service cloud.firestore {
         }
         allow read, write: if isSuperAdmin();
         allow read, delete: if esDuenio();
-        allow create: if esDuenio()
-          && request.resource.data.keys().hasOnly(['n', 'data'])
-          && request.resource.data.n is int
-          && request.resource.data.data is string
-          && request.resource.data.data.size() <= 750000;
+        allow create: if isSignedIn()
+          && existsAfter(plantillaPath(plantillaId))
+          && getAfter(plantillaPath(plantillaId)).data.tenantId == request.auth.uid
+          && parteValida(parteId, getAfter(plantillaPath(plantillaId)).data.partesTotal);
       }
     }
 
     // ---------- Verificaciones públicas ----------
-    // Se crean en la MISMA transacción en la que el documento pasa de Pendiente a Firmado.
+    // Se crean en el MISMO batch/transacción en que el documento pasa de Pendiente a Firmado.
+    // Solo datos no sensibles: nombre del archivo, empresa, firmantes enmascarados, hash, fecha.
     match /verificaciones/{codigo} {
       function creacionValida() {
         let d = request.resource.data;
@@ -221,14 +249,17 @@ service cloud.firestore {
           && d.estado == 'Firmado'
           && d.fechaFirma == request.time
           && d.firmantes is list
+          && d.firmantes.size() >= 1
           && d.firmantes.size() <= 5
+          && d.cantidadFirmantes == antes.get('firmantesTotal', 1)
           && d.get('hashOriginal', null) == antes.get('hashOriginal', null)
-          && d.get('nombreArchivo', '') == antes.get('nombreArchivo', '');
+          && d.get('nombreArchivo', '') == antes.get('nombreArchivo', '')
+          && d.get('empresaNombre', '') == antes.get('empresaNombre', '');
       }
 
       allow get: if true;
       allow create: if creacionValida();
-      allow read, update, delete: if isSuperAdmin();
+      allow list, update, delete: if isSuperAdmin();
     }
   }
 }
