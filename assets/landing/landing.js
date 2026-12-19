@@ -9,7 +9,7 @@ var CONTACTO = {
     general:      'Hola! Vi FirmaExpress Pro en la web y quiero hacer una consulta.',
     videollamada: 'Hola! Quiero coordinar una videollamada de 10 minutos para ver FirmaExpress Pro.',
     prueba:       'Hola! Quiero activar la prueba gratis de 14 días de FirmaExpress Pro.',
-    precio:       'Hola! Quiero contratar el Plan Profesional de FirmaExpress Pro ($14.999 por mes).'
+    precio:       'Hola! Quiero contratar el Plan Profesional de FirmaExpress Pro ($19.999 por mes).'
   }
 };
 
@@ -30,7 +30,7 @@ var PLANES = [
   },
   {
     nombre: 'Plan Profesional',
-    precio: '$14.999 / mes',
+    precio: '$19.999 / mes',
     bajada: 'Documentos ilimitados. Sin permanencia: lo das de baja cuando quieras.',
     items: [
       'Documentos y firmas ilimitados',
