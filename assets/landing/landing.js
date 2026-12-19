@@ -123,20 +123,46 @@ var PLANES = [
     items.forEach(function (el) { io.observe(el); });
   }
 
-  // Video del hero: pausa fuera de pantalla; sin autoplay si reduce motion o ahorro de datos
+  // Video demo del hero: autoplay mudo en loop; pausa fuera de pantalla;
+  // sin autoplay si reduce motion o ahorro de datos. Botón de voz: al activar
+  // reinicia desde el principio con sonido.
   var v = document.getElementById('heroVideo');
   var play = document.querySelector('.phone__play');
+  var voz = document.getElementById('vozBtn');
   if (v) {
     var saveData = navigator.connection && navigator.connection.saveData;
     var manual = reduce || saveData;
+    var visible = true;
+    function tryPlay() { var p = v.play(); if (p && p.catch) p.catch(function () { play.hidden = false; }); }
+    function syncVoz() {
+      if (!voz) return;
+      var on = !v.muted;
+      voz.setAttribute('aria-pressed', on ? 'true' : 'false');
+      voz.querySelector('.voz__ico').textContent = on ? '\uD83D\uDD07' : '\uD83D\uDD0A';
+      voz.querySelector('.voz__txt').textContent = on ? 'Silenciar' : 'Activar voz';
+    }
     if (manual) { v.removeAttribute('autoplay'); v.pause(); play.hidden = false; }
-    play.addEventListener('click', function () { manual = false; play.hidden = true; v.play(); });
+    play.addEventListener('click', function () { manual = false; play.hidden = true; tryPlay(); });
+    if (voz) {
+      voz.addEventListener('click', function () {
+        if (v.muted) {
+          v.muted = false; manual = false; play.hidden = true;
+          try { v.currentTime = 0; } catch (e) {}
+          tryPlay();
+        } else {
+          v.muted = true;
+        }
+        syncVoz();
+      });
+      v.addEventListener('volumechange', syncVoz);
+      syncVoz();
+    }
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (en) {
         en.forEach(function (e) {
+          visible = e.isIntersecting;
           if (manual) return;
-          if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { play.hidden = false; }); }
-          else v.pause();
+          if (visible) tryPlay(); else v.pause();
         });
       }, { threshold: 0.2 }).observe(v);
     }
