@@ -16,7 +16,7 @@ async function t(nombre, p) {
 (async () => {
   const env = await initializeTestEnvironment({
     projectId: 'firmaexpress-pro',
-    firestore: { rules: fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), host: '127.0.0.1', port: 8085 }
+    firestore: { rules: fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), host: '127.0.0.1', port: Number(process.env.FIRESTORE_PORT || 8085) }
   });
   const tenant = env.authenticatedContext('empresaA', { email: 'a@x.com' }).firestore();
   const otro = env.authenticatedContext('empresaB', { email: 'b@x.com' }).firestore();
@@ -84,6 +84,14 @@ async function t(nombre, p) {
   await t('tenant NO cambia hashOriginal', assertFails(tenant.collection('auditorias').doc('d1').update({ hashOriginal: 'b'.repeat(64) })));
   await t('tenant NO cambia partesTotal', assertFails(tenant.collection('auditorias').doc('d1').update({ partesTotal: 3 })));
   await t('tenant actualiza telefonos (Pendiente)', assertSucceeds(tenant.collection('auditorias').doc('d1').update({ telefonos: ['261'] })));
+  // Así escribe el panel (fase 3): mapas por número de firmante con notación de puntos
+  await t('tenant guarda telefonos.2 y ultimoRecordatorio.2 (mapas)', assertSucceeds(tenant.collection('auditorias').doc('d1').update({
+    'telefonos.2': '5492615551234', 'ultimoRecordatorio.2': firebase.firestore.FieldValue.serverTimestamp() })));
+  await t('tenant actualiza solo ultimoRecordatorio.1', assertSucceeds(tenant.collection('auditorias').doc('d1').update({
+    'ultimoRecordatorio.1': firebase.firestore.FieldValue.serverTimestamp() })));
+  await t('tenant NO cuela estado junto con telefonos.N', assertFails(tenant.collection('auditorias').doc('d1').update({
+    'telefonos.1': '549261', estado: 'Firmado' })));
+  await t('otra empresa NO escribe telefonos.N', assertFails(otro.collection('auditorias').doc('d1').update({ 'telefonos.1': '549261' })));
 
   console.log('--- Firma (1 firmante)');
   await t('anónimo NO firma cambiando el PDF', assertFails(firmar(anon, 'd1', 1, 1, 0, { upd: { partesTotal: 1 } })));

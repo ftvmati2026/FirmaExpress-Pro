@@ -69,7 +69,7 @@ if (btnLogout) {
 
 function iniciarModoSuperAdmin() {
     detenerListenersCliente();
-    if (superAdminDashboard) superAdminDashboard.style.display = 'block';
+    if (superAdminDashboard) superAdminDashboard.style.display = 'flex';
     if (tenantDashboard) tenantDashboard.style.display = 'none';
     if (btnVolverAdmin) btnVolverAdmin.style.display = 'none';
     if (btnDownloadHeader) btnDownloadHeader.style.display = 'none';
@@ -83,7 +83,7 @@ function iniciarModoSuperAdmin() {
 
 async function iniciarModoCliente(tenantUid) {
     if (superAdminDashboard) superAdminDashboard.style.display = 'none';
-    if (tenantDashboard) tenantDashboard.style.display = 'block';
+    if (tenantDashboard) tenantDashboard.style.display = 'flex';
 
     if (isSuperAdmin && btnVolverAdmin) {
         btnVolverAdmin.style.display = 'inline-flex';

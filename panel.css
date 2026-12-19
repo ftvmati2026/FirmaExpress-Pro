@@ -5,6 +5,7 @@
    ===================================================================== */
 
 body { font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+button, input, select, textarea { font-family: inherit; }
 
 /* ---------- Header compacto en celular ---------- */
 .header-acciones { display: flex; gap: 4px; align-items: center; }
