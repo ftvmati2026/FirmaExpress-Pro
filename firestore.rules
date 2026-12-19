@@ -21,7 +21,7 @@ service cloud.firestore {
 
     // ---------- Helpers generales ----------
     function isSuperAdmin() {
-      return request.auth != null && request.auth.token.email in ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com"];
+      return request.auth != null && request.auth.token.email in ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com", "ftvmati@gmail.com", "ftvmati2022@gmail.com"];
     }
 
     function isSignedIn() {
