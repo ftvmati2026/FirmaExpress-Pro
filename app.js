@@ -20,7 +20,7 @@ if (!firebase.apps.length) {
 
 const db = firebase.firestore();
 const auth = firebase.auth();
-const SUPER_ADMIN_EMAIL = "matias@firmaexpress.com";
+const SUPER_ADMIN_EMAILS = ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com"];
 
 let currentTenantId = null;
 let isSuperAdmin = false;
@@ -48,7 +48,7 @@ const btnVaciarHistorial = document.getElementById('btnVaciarHistorial');
 auth.onAuthStateChanged(async (user) => {
     if (user) {
         userEmailDisplay.textContent = user.email;
-        if (user.email === SUPER_ADMIN_EMAIL) {
+        if (SUPER_ADMIN_EMAILS.includes((user.email || "").toLowerCase())) {
             isSuperAdmin = true;
             iniciarModoSuperAdmin();
         } else {

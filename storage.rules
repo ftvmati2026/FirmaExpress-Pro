@@ -4,7 +4,7 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isSuperAdmin() {
-      return request.auth != null && request.auth.token.email == "matias@firmaexpress.com";
+      return request.auth != null && request.auth.token.email in ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com"];
     }
     match /{allPaths=**} {
       allow read, write: if isSuperAdmin();
