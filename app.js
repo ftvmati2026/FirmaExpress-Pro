@@ -20,7 +20,7 @@ if (!firebase.apps.length) {
 
 const db = firebase.firestore();
 const auth = firebase.auth();
-const SUPER_ADMIN_EMAILS = ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com"];
+const SUPER_ADMIN_EMAILS = ["matias@firmaexpress.com", "matias.ia.contacto@gmail.com", "ftvmati@gmail.com", "ftvmati2022@gmail.com"];
 
 let currentTenantId = null;
 let isSuperAdmin = false;

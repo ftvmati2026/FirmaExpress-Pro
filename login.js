@@ -102,3 +102,26 @@ if (btnOlvide) {
         }
     });
 }
+
+// Entrar con Google
+const btnGoogle = document.getElementById('btnGoogle');
+if (btnGoogle) {
+    btnGoogle.addEventListener('click', async () => {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        try {
+            loginError.style.display = 'none';
+            await auth.signInWithPopup(provider);
+            window.location.href = 'app.html';
+        } catch (err) {
+            if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+                await auth.signInWithRedirect(provider);
+                return;
+            }
+            if (err && err.code === 'auth/popup-closed-by-user') return;
+            console.error(err);
+            loginError.style.display = 'block';
+            loginError.textContent = 'No se pudo entrar con Google. Probá de nuevo.';
+        }
+    });
+}
