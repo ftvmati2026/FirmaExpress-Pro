@@ -394,6 +394,13 @@
                 background: rgba(255, 255, 255, 0.2);
             }
         }
+        /* Toast simple (reemplaza alert) */
+        .demo-toast { position: fixed; left: 50%; bottom: 20px; z-index: 9999; max-width: min(92vw, 420px); width: max-content;
+            padding: 12px 16px; border-radius: 12px; background: #1e293b; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 500; line-height: 1.4;
+            box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); opacity: 0; transform: translate(-50%, 12px); transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
+        .demo-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+        .demo-toast i { color: #fbbf24; margin-right: 8px; }
+        @media (prefers-reduced-motion: reduce) { .demo-toast { transition: none; } }
     </style>
 </head>
 <body data-theme="light">
@@ -562,6 +569,23 @@
     <!-- Signature Pad SDK -->
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
     <script>
+        // Aviso corto en pantalla (sin alert del navegador)
+        let toastTimer = null;
+        function avisar(texto) {
+            let t = document.getElementById('demoToast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'demoToast'; t.className = 'demo-toast';
+                t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
+                document.body.appendChild(t);
+            }
+            t.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+            t.appendChild(document.createTextNode(texto));
+            requestAnimationFrame(() => t.classList.add('visible'));
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.remove('visible'), 3500);
+        }
+
         // Set today's date
         document.getElementById('fechaHoy').textContent = new Date().toLocaleDateString('es-AR');
 
@@ -620,10 +644,10 @@
             const nombre = document.getElementById('demoNombre');
             const dni = document.getElementById('demoDNI');
 
-            if (!chk.checked) { alert('Tildá la casilla de conformidad para continuar.'); return; }
-            if (!nombre.value.trim()) { alert('Ingresá tu nombre.'); nombre.focus(); return; }
-            if (!dni.value.trim()) { alert('Ingresá tu DNI.'); dni.focus(); return; }
-            if (signaturePad.isEmpty()) { alert('Dibujá tu firma en el recuadro.'); return; }
+            if (!chk.checked) { avisar('Tildá la casilla de conformidad para continuar.'); return; }
+            if (!nombre.value.trim()) { avisar('Ingresá tu nombre.'); nombre.focus(); return; }
+            if (!dni.value.trim()) { avisar('Ingresá tu DNI.'); dni.focus(); return; }
+            if (signaturePad.isEmpty()) { avisar('Dibujá tu firma en el recuadro.'); return; }
 
             // Stop timer
             clearInterval(timerInterval);
