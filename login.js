@@ -84,3 +84,21 @@ function actualizarIconoTema(theme) {
         themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
     }
 }
+
+// Recuperar contraseña
+const btnOlvide = document.getElementById('btnOlvide');
+if (btnOlvide) {
+    btnOlvide.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('resetMsg');
+        const email = (document.getElementById('email').value || '').trim();
+        msg.style.display = 'block';
+        if (!email) { msg.textContent = 'Escribí tu correo arriba y tocá de nuevo.'; return; }
+        try {
+            await auth.sendPasswordResetEmail(email);
+            msg.textContent = 'Listo: si el correo está registrado, te llega un mail para elegir una contraseña nueva (mirá también en spam).';
+        } catch (err) {
+            msg.textContent = 'Listo: si el correo está registrado, te llega un mail para elegir una contraseña nueva (mirá también en spam).';
+        }
+    });
+}
