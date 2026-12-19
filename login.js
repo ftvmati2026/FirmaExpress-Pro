@@ -1,7 +1,7 @@
 // Configuración de Firebase
 const firebaseConfig = {
     apiKey: "AIzaSyBwwELPPJ4klVTcqTcZzAPfUR-q5A4_ZDk",
-    authDomain: "firmaexpress-pro.firebaseapp.com",
+    authDomain: (location.hostname === "firmaexpresspro.vercel.app" ? "firmaexpresspro.vercel.app" : "firmaexpress-pro.firebaseapp.com"),
     projectId: "firmaexpress-pro",
     storageBucket: "firmaexpress-pro.firebasestorage.app",
     messagingSenderId: "101193300557",
@@ -104,6 +104,10 @@ if (btnOlvide) {
 }
 
 // Entrar con Google
+auth.getRedirectResult().catch(function (err) {
+    console.error(err);
+    if (loginError) { loginError.style.display = 'block'; loginError.textContent = 'No se pudo entrar con Google. Probá de nuevo.'; }
+});
 const btnGoogle = document.getElementById('btnGoogle');
 if (btnGoogle) {
     btnGoogle.addEventListener('click', async () => {
@@ -111,6 +115,8 @@ if (btnGoogle) {
         provider.setCustomParameters({ prompt: 'select_account' });
         try {
             loginError.style.display = 'none';
+            const movil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            if (movil) { await auth.signInWithRedirect(provider); return; }
             await auth.signInWithPopup(provider);
             window.location.href = 'app.html';
         } catch (err) {

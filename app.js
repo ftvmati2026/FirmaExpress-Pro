@@ -6,7 +6,7 @@
 // Configuración de Firebase
 const firebaseConfig = {
     apiKey: "AIzaSyBwwELPPJ4klVTcqTcZzAPfUR-q5A4_ZDk",
-    authDomain: "firmaexpress-pro.firebaseapp.com",
+    authDomain: (location.hostname === "firmaexpresspro.vercel.app" ? "firmaexpresspro.vercel.app" : "firmaexpress-pro.firebaseapp.com"),
     projectId: "firmaexpress-pro",
     storageBucket: "firmaexpress-pro.firebasestorage.app",
     messagingSenderId: "101193300557",
