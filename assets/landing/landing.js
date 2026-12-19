@@ -9,7 +9,7 @@ var CONTACTO = {
     general:      'Hola! Vi FirmaExpress Pro en la web y quiero hacer una consulta.',
     videollamada: 'Hola! Quiero coordinar una videollamada de 10 minutos para ver FirmaExpress Pro.',
     prueba:       'Hola! Quiero activar la prueba gratis de 14 días de FirmaExpress Pro.',
-    precio:       'Hola! Quiero conocer el precio de lanzamiento del Plan Profesional de FirmaExpress Pro.'
+    precio:       'Hola! Quiero contratar el Plan Profesional de FirmaExpress Pro ($14.999 por mes).'
   }
 };
 
@@ -30,17 +30,18 @@ var PLANES = [
   },
   {
     nombre: 'Plan Profesional',
-    precio: 'Precio de lanzamiento',
-    bajada: 'Consultá el precio de lanzamiento por WhatsApp.',
+    precio: '$14.999 / mes',
+    bajada: 'Documentos ilimitados. Sin permanencia: lo das de baja cuando quieras.',
     items: [
-      'Varios firmantes por documento',
+      'Documentos y firmas ilimitados',
+      'Hasta 5 firmantes por documento',
       'Página pública de verificación',
       'Aviso al instante cuando firman',
       'QR de mostrador y plantillas',
       'Tu logo y tus colores',
       'PDFs de hasta 10 MB'
     ],
-    boton: 'Consultar precio por WhatsApp',
+    boton: 'Quiero el Plan Profesional',
     mensaje: 'precio',
     destacado: true
   }
